@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Eye,
@@ -57,53 +57,61 @@ export function BlindDuetStudio({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [lastMergeAction, setLastMergeAction] = useState<string | null>(null);
+  const duetReqRef = useRef(0);
 
   const loadDuet = async (slugOrId: string) => {
+    const reqId = ++duetReqRef.current;
     setErrorMsg(null);
     setInitializing(true);
     try {
       const res = await fetchBlindDuet(slugOrId);
+      if (reqId !== duetReqRef.current) return;
       setDuet(res.duet);
       setSubs(res.visibleSubmissions);
       setDraftKept([]);
       setPreviewBlackout(false);
       setLastMergeAction(null);
     } finally {
-      setInitializing(false);
+      if (reqId === duetReqRef.current) setInitializing(false);
     }
   };
 
   const handleStartNewDemoRoom = async (pageId: string) => {
+    const reqId = ++duetReqRef.current;
     setErrorMsg(null);
     setBusy(true);
     setInitializing(true);
     try {
       const res = await startFreshJudgeDemoDuet(pageId);
+      if (reqId !== duetReqRef.current) return;
       setDuet(res.duet);
       setSubs(res.visibleSubmissions);
       setDraftKept([]);
       setPreviewBlackout(false);
       setLastMergeAction(null);
     } finally {
-      setBusy(false);
-      setInitializing(false);
+      if (reqId === duetReqRef.current) {
+        setBusy(false);
+        setInitializing(false);
+      }
     }
   };
 
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
+    const reqId = ++duetReqRef.current;
     void (async () => {
       setInitializing(true);
       const res = initialDuetSlug
         ? await fetchBlindDuet(initialDuetSlug)
         : await startFreshJudgeDemoDuet(page.id);
-      if (cancelled) return;
+      if (!active || reqId !== duetReqRef.current) return;
       setDuet(res.duet);
       setSubs(res.visibleSubmissions);
       setInitializing(false);
     })();
     return () => {
-      cancelled = true;
+      active = false;
     };
     // Only re-run when deep-link slug changes
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -888,7 +888,7 @@ export async function fetchBlindDuet(slugOrId: string): Promise<{
   if (hasConfiguredAmplifyBackend()) {
     const duetRes = await restFetch<BlindDuetRecord[]>(
       "GET",
-      `/rest/blind_duets?or=(slug.eq.${encodeURIComponent(slugOrId)},id.eq.${encodeURIComponent(slugOrId)})&limit=1`
+      `/rest/blind_duets?select=id,slug,page_id,title,status,shared_word_count,revealed_at,created_at&or=(slug.eq.${encodeURIComponent(slugOrId)},id.eq.${encodeURIComponent(slugOrId)})&limit=1`
     );
     const duet = duetRes.ok ? duetRes.data?.[0] ?? null : null;
     if (duet) {
@@ -979,10 +979,14 @@ export async function createBlindDuetAndSealSlotA(input: {
   };
 
   if (hasConfiguredAmplifyBackend()) {
-    const dRes = await restFetch<BlindDuetRecord[]>("POST", "/rest/blind_duets", {
-      body: duetPayload,
-      prefer: "return=representation",
-    });
+    const dRes = await restFetch<BlindDuetRecord[]>(
+      "POST",
+      "/rest/blind_duets?select=id,slug,page_id,title,status,shared_word_count,revealed_at,created_at",
+      {
+        body: duetPayload,
+        prefer: "return=representation",
+      }
+    );
     if (!dRes.ok) {
       return { ok: false, duet: null, error: dRes.errorText };
     }

@@ -3,6 +3,7 @@
 import React, {
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -126,6 +127,7 @@ export function UndertextWorkbench() {
   const [proofOpen, setProofOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const pageReqRef = useRef(0);
 
   const activePage = useMemo(
     () => pages.find((p) => p.id === selectedPageId) ?? getBookPageById(selectedPageId),
@@ -203,17 +205,43 @@ export function UndertextWorkbench() {
   };
 
   const handleSelectPage = async (pageId: string) => {
+    const reqId = ++pageReqRef.current;
     setSelectedPageId(pageId);
     setParentPoem(null);
     setLastError(null);
     const starter = STARTER_POEMS.find((s) => s.page_id === pageId);
     setKeptIndices(starter ? starter.kept_indices : []);
+    // Immediately scope displayed poems/twins to the selected folio so stale books never flash
+    const localPagePoems = INITIAL_STARTER_RECORDS.filter((p) => p.page_id === pageId);
+    setPagePoems(localPagePoems);
+    if (starter) {
+      const starterRec =
+        localPagePoems.find((p) => p.id === starter.id) ?? null;
+      setPrimaryPoem(starterRec);
+      setTwins(
+        localPagePoems
+          .filter((p) => p.id !== starter.id)
+          .slice(0, 5)
+          .map((p) => ({
+            ...p,
+            match_tier: "exact_disjoint" as const,
+            shared_words: 0,
+            overlap_spans: "{}",
+          }))
+      );
+      setMatchTier("exact_disjoint");
+    } else {
+      setPrimaryPoem(null);
+      setTwins([]);
+    }
+
     const listRes = await fetchPoemsForPage(pageId);
+    if (reqId !== pageReqRef.current) return;
     setPagePoems(listRes.poems);
     if (starter) {
       const rec =
         listRes.poems.find((p) => p.id === starter.id) ??
-        INITIAL_STARTER_RECORDS.find((p) => p.id === starter.id) ??
+        localPagePoems.find((p) => p.id === starter.id) ??
         null;
       if (rec) {
         setPrimaryPoem(rec);
@@ -222,7 +250,8 @@ export function UndertextWorkbench() {
           parseMultirange(rec.spans),
           rec.id
         );
-        setTwins(twinRes.twins);
+        if (reqId !== pageReqRef.current) return;
+        setTwins(twinRes.twins.filter((t) => t.page_id === pageId));
         setMatchTier(twinRes.matchTier);
       }
     }
