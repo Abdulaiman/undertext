@@ -90,6 +90,7 @@ export function BlindDuetStudio({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
   const duetReqRef = useRef(0);
+  const internalSlugChangeRef = useRef(false);
 
   const syncUrlToDuet = useCallback((slug: string | null) => {
     if (typeof window === "undefined") return;
@@ -125,6 +126,7 @@ export function BlindDuetStudio({
           if (opts?.syncUrl) {
             syncUrlToDuet(res.duet.slug);
           }
+          internalSlugChangeRef.current = true;
           onSelectDuetSlug?.(res.duet.slug);
         }
         if (opts?.fromAutoReveal) {
@@ -151,6 +153,7 @@ export function BlindDuetStudio({
       setSubs(res.visibleSubmissions);
       setDraftKept([]);
       setPreviewBlackout(false);
+      internalSlugChangeRef.current = true;
       onSelectDuetSlug?.(null);
       syncUrlToDuet(null);
     } finally {
@@ -162,6 +165,10 @@ export function BlindDuetStudio({
   };
 
   useEffect(() => {
+    if (internalSlugChangeRef.current) {
+      internalSlugChangeRef.current = false;
+      return;
+    }
     let active = true;
     const reqId = ++duetReqRef.current;
     void (async () => {
@@ -434,6 +441,7 @@ export function BlindDuetStudio({
               setAutoRevealedJustNow(false);
               setLabelInput("Poet A");
               setTitleInput("");
+              internalSlugChangeRef.current = true;
               onSelectDuetSlug?.(null);
               syncUrlToDuet(null);
             }}
