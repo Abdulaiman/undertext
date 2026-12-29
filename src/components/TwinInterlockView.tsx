@@ -232,10 +232,21 @@ export function TwinInterlockView({
                 let cls = "word-token word-xray-ghost";
                 let delayMs = 0;
 
+                const redactByStyle = (style: string | undefined) =>
+                  style === "charcoal"
+                    ? "word-redacted-charcoal"
+                    : style === "gold-leaf"
+                      ? "word-redacted-gold"
+                      : "word-redacted-india";
+
                 if (layerView === "a") {
-                  cls = inA ? "word-token word-xray-a" : "word-token word-redacted-india";
+                  cls = inA
+                    ? "word-token word-xray-a"
+                    : `word-token ${redactByStyle(primaryPoem.ink_style)}`;
                 } else if (layerView === "b") {
-                  cls = inB ? "word-token word-xray-b" : "word-token word-redacted-india";
+                  cls = inB
+                    ? "word-token word-xray-b"
+                    : `word-token ${redactByStyle(activeTwin?.ink_style)}`;
                 } else {
                   // X-Ray Interlock choreography
                   if (bloomStage === 0) {
@@ -373,10 +384,7 @@ export function TwinInterlockView({
                   style={{ color: "var(--text-muted)" }}
                 >
                   <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span>
-                    Curated Starter Anthology poem seeding this page’s negative space
-                    — never faked as a random stranger.
-                  </span>
+                  <span>Curated Starter Anthology poem</span>
                 </p>
               )}
             </div>
@@ -429,7 +437,7 @@ export function TwinInterlockView({
                         {t.poem_text.split("\n")[0]}
                       </span>
                       <span className="font-mono-tab text-[10px] shrink-0">
-                        {t.shared_words === 0 ? "0 ovl" : `${t.shared_words} shared`}
+                        {t.shared_words === 0 ? "0 shared" : `${t.shared_words} shared`}
                       </span>
                     </div>
                   </button>
@@ -446,7 +454,7 @@ export function TwinInterlockView({
           <div className="flex items-center gap-2">
             <Sparkles className="w-3.5 h-3.5" style={{ color: "var(--ink-a)" }} />
             <span className="folio-eyebrow">
-              {page.title} Anthology ({allPagePoems.length} Poems — Curated Starter Poems &amp; Visitor Works)
+              {page.title} Anthology · {allPagePoems.length} Poems
             </span>
           </div>
         </div>
@@ -495,7 +503,7 @@ export function TwinInterlockView({
                       color: "var(--ink-b)",
                     }}
                   >
-                    Reply in Space
+                    Carve Reply
                   </button>
                 </div>
               </div>

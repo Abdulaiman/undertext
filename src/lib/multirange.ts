@@ -62,8 +62,10 @@ export function parseMultirange(literal: string | null | undefined): number[] {
     const rawHi = Number.parseInt(match[3], 10);
     const lo = openInc ? rawLo : rawLo + 1;
     const hi = closeInc ? rawHi + 1 : rawHi;
-    for (let i = lo; i < hi; i++) {
-      if (i >= 0) out.push(i);
+    const safeLo = Math.max(0, lo);
+    const safeHi = Math.min(hi, 2000);
+    for (let i = safeLo; i < safeHi; i++) {
+      out.push(i);
     }
   }
   return normalizeIndices(out);
@@ -109,32 +111,59 @@ export function tokenizePageText(rawText: string): string[] {
     .filter(Boolean);
 }
 
-/** Strip outer decorative punctuation for clean display inside extracted poem lines. */
+/**
+ * Clean outer punctuation for poetic lines while preserving `?` and `!`
+ * and keeping abbreviations like `Mr.` / `Mrs.` intact.
+ */
 function cleanWordForLine(word: string): string {
-  return word.replace(/^["“‘(]+|["”’),.;:!?]+$/g, "").trim() || word;
+  const trimmed = word.replace(/^["“‘(]+|["”’]+$/g, "").trim();
+  if (/^(Mr|Mrs|Ms|Dr|St)\.$/i.test(trimmed)) return trimmed;
+  return trimmed.replace(/[,.;:]+$/g, "").trim() || word;
 }
 
 /**
- * Format kept word indices into evocative poetic lines/stanzas.
- * Inserts a line break when the gap exceeds 7 words, and a stanza break when > 20.
+ * Format kept word indices into breathable poetic lines and stanzas.
+ * - Breaks line when gap >= 5, current line reaches 5 words, or previous raw
+ *   token ended a sentence/clause (`.`, `?`, `!`, `;`) with >= 2 words on the line.
+ * - Inserts a blank stanza line only when gap > 32 AND the current stanza already
+ *   has >= 2 lines or >= 4 words (prevents sparse poems shattering into 1-word islands).
  */
 export function extractPoemText(words: string[], keptIndices: number[]): string {
   const sorted = normalizeIndices(keptIndices).filter((i) => i < words.length);
   if (sorted.length === 0) return "";
   const lines: string[] = [];
   let current: string[] = [cleanWordForLine(words[sorted[0]])];
+  let stanzaLines = 0;
+  let stanzaWords = 1;
+
   for (let i = 1; i < sorted.length; i++) {
+    const prevRaw = words[sorted[i - 1]];
     const gap = sorted[i] - sorted[i - 1];
     const token = cleanWordForLine(words[sorted[i]]);
-    if (gap > 20) {
+    const prevEndedClause =
+      /[.!?;]$/.test(prevRaw) && !/^(Mr|Mrs|Ms|Dr|St)\.$/i.test(prevRaw);
+
+    const shouldStanzaBreak =
+      gap > 32 && (stanzaLines >= 1 || stanzaWords >= 4);
+    const shouldLineBreak =
+      gap >= 5 ||
+      current.length >= 5 ||
+      prevEndedClause;
+
+    if (shouldStanzaBreak) {
       lines.push(current.join(" "));
       lines.push("");
       current = [token];
-    } else if (gap > 7) {
+      stanzaLines = 0;
+      stanzaWords = 1;
+    } else if (shouldLineBreak) {
       lines.push(current.join(" "));
+      stanzaLines++;
       current = [token];
+      stanzaWords++;
     } else {
       current.push(token);
+      stanzaWords++;
     }
   }
   lines.push(current.join(" "));

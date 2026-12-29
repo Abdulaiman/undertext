@@ -24,7 +24,10 @@ import {
   wordTiltDeg,
   type InkStyle,
 } from "@/lib/multirange";
-import type { BookPageSeed } from "@/lib/public-domain-pages";
+import {
+  STARTER_POEMS,
+  type BookPageSeed,
+} from "@/lib/public-domain-pages";
 import type { PoemRecord } from "@/lib/undertext-client";
 
 interface CarveStudioProps {
@@ -69,6 +72,7 @@ export function CarveStudio({
   lastError,
 }: CarveStudioProps) {
   const [history, setHistory] = useState<number[][]>([]);
+  const [sampleCursor, setSampleCursor] = useState(0);
   const [toolMode, setToolMode] = useState<"carve" | "keep">("keep");
   const [previewBlackout, setPreviewBlackout] = useState(false);
   const [touchScrollMode, setTouchScrollMode] = useState(false);
@@ -133,17 +137,17 @@ export function CarveStudio({
 
   const handleQuickExample = () => {
     setHistory((h) => [...h.slice(-18), keptIndices]);
-    // Keep 8 evocative non-locked words spread naturally across the page
-    const candidates: number[] = [];
-    const stride = Math.max(8, Math.floor(page.word_count / 12));
-    for (let i = 3; i < page.word_count && candidates.length < 8; i += stride) {
-      let pick = i;
-      while (pick < page.word_count && lockedSet.has(pick)) pick++;
-      if (pick < page.word_count && !candidates.includes(pick)) {
-        candidates.push(pick);
-      }
+    const pool = STARTER_POEMS.filter((s) => s.page_id === page.id).filter((s) =>
+      s.kept_indices.every((idx) => !lockedSet.has(idx))
+    );
+    if (pool.length > 0) {
+      const pick = pool[sampleCursor % pool.length];
+      setSampleCursor((c) => c + 1);
+      onChangeKept([...pick.kept_indices]);
+      onChangeInkStyle(pick.ink_style);
+      return;
     }
-    onChangeKept(candidates.sort((a, b) => a - b));
+    onChangeKept([]);
   };
 
   const handleCopyLink = async () => {
@@ -184,17 +188,38 @@ export function CarveStudio({
     ctx.fillStyle = "#C83E2B";
     ctx.fillRect(104, 166, 72, 4);
 
-    // Poem lines in editorial serif
+    // Poem lines in editorial serif (word-wrapped — never horizontally squished!)
     ctx.fillStyle = "#1B1713";
-    ctx.font = "400 54px Georgia, serif";
-    const lines = poemText.split("\n");
-    let y = 310;
-    for (const line of lines) {
+    ctx.font = "400 50px Georgia, serif";
+    const maxLineW = canvas.width - 208;
+    const rawLines = poemText.split("\n");
+    const wrappedLines: string[] = [];
+    for (const rawLine of rawLines) {
+      if (rawLine === "") {
+        wrappedLines.push("");
+        continue;
+      }
+      const wordsArr = rawLine.split(" ");
+      let cur = "";
+      for (const w of wordsArr) {
+        const candidate = cur ? `${cur} ${w}` : w;
+        if (ctx.measureText(candidate).width > maxLineW && cur) {
+          wrappedLines.push(cur);
+          cur = w;
+        } else {
+          cur = candidate;
+        }
+      }
+      if (cur) wrappedLines.push(cur);
+    }
+    let y = 290;
+    for (const line of wrappedLines) {
+      if (y > canvas.height - 220) break;
       if (line === "") {
-        y += 42;
+        y += 38;
       } else {
-        ctx.fillText(line, 104, y, canvas.width - 208);
-        y += 82;
+        ctx.fillText(line, 104, y);
+        y += 72;
       }
     }
 
@@ -241,6 +266,8 @@ export function CarveStudio({
       {/* Mobile Folio Selector */}
       <div className="lg:hidden mb-3">
         <select
+          id="mobile-folio-select"
+          name="mobile-folio"
           value={page.id}
           onChange={(e) => onSelectPage(e.target.value)}
           aria-label="Choose classic public-domain folio"
@@ -341,7 +368,8 @@ export function CarveStudio({
                 <button
                   type="button"
                   onClick={() => setTouchScrollMode((v) => !v)}
-                  className="sm:hidden px-2.5 py-1 rounded-full text-xs font-medium flex items-center gap-1 cursor-pointer"
+                  aria-label={touchScrollMode ? "Switch back to carving words" : "Enable scroll mode"}
+                  className="sm:hidden px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center gap-1 cursor-pointer"
                   style={
                     touchScrollMode
                       ? { backgroundColor: "var(--ink-b-bg)", color: "var(--ink-b)" }
@@ -350,6 +378,7 @@ export function CarveStudio({
                   title="Toggle mobile scroll lock"
                 >
                   <Hand className="w-3 h-3" />
+                  <span>{touchScrollMode ? "Scroll" : "Scroll"}</span>
                 </button>
               </div>
 
@@ -365,6 +394,8 @@ export function CarveStudio({
                   <button
                     key={opt.id}
                     type="button"
+                    aria-label={`Ink finish: ${opt.label}`}
+                    aria-pressed={inkStyle === opt.id}
                     onClick={() => onChangeInkStyle(opt.id)}
                     className="px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
                     style={
@@ -374,8 +405,11 @@ export function CarveStudio({
                     }
                   >
                     <span
-                      className="w-2.5 h-2.5 rounded-full border border-black/15"
-                      style={{ backgroundColor: opt.swatch }}
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: opt.swatch,
+                        boxShadow: "0 0 0 1px rgba(168, 157, 142, 0.55)",
+                      }}
                     />
                     <span className="hidden sm:inline">{opt.label}</span>
                   </button>
@@ -473,11 +507,16 @@ export function CarveStudio({
                     ({page.pub_year})
                   </span>
                 </h1>
+                <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+                  Carve a poem from this classic page — then meet a second poem hidden in the words you left behind.
+                </p>
               </div>
               <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {parentPoem
-                  ? "Vermilion words locked · click open words"
-                  : "Tap or drag words to reveal your poem"}
+                {previewBlackout
+                  ? "Ink preview · click Edit Words to continue carving"
+                  : parentPoem
+                    ? "Vermilion words held back · tap or drag open words"
+                    : "Tap or drag the words you want to keep"}
               </span>
             </div>
 
@@ -550,7 +589,7 @@ export function CarveStudio({
           <div className="studio-card rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <span className="folio-eyebrow">
-                {parentPoem ? "Your Disjoint Reply" : "Extracted Poem"}
+                {parentPoem ? "Your Negative-Space Reply" : "Extracted Poem"}
               </span>
               <span
                 className="font-mono-tab text-[11px] px-2 py-0.5 rounded-full border"
@@ -596,6 +635,7 @@ export function CarveStudio({
               </label>
               <input
                 id="poet-pen-name"
+                name="poet-pen-name"
                 type="text"
                 maxLength={40}
                 value={authorLabel}
@@ -637,7 +677,7 @@ export function CarveStudio({
                 {busy
                   ? "Finding your twin..."
                   : parentPoem
-                    ? "Seal Disjoint Reply & View X-Ray"
+                    ? "Seal Reply & View X-Ray"
                     : "Find My Negative-Space Twin"}
               </span>
               <ArrowRight className="w-4 h-4" />

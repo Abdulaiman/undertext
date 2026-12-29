@@ -125,6 +125,7 @@ export function UndertextWorkbench() {
   // Duet & drawers
   const [initialDuetSlug, setInitialDuetSlug] = useState<string | null>(null);
   const [proofOpen, setProofOpen] = useState(false);
+  const [proofInitialTab, setProofInitialTab] = useState<"ranges" | "rls">("ranges");
   const [authOpen, setAuthOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const pageReqRef = useRef(0);
@@ -405,7 +406,7 @@ export function UndertextWorkbench() {
             onChangeInkStyle={setInkStyle}
             parentPoem={parentPoem}
             onClearParentPoem={() => setParentPoem(null)}
-            authorLabel={authorLabel}
+            authorLabel={authorLabel || user?.name || ""}
             onChangeAuthorLabel={setAuthorLabel}
             onFindTwin={handleFindTwin}
             onCopyShareLink={handleCopyShareLink}
@@ -433,16 +434,41 @@ export function UndertextWorkbench() {
             pages={pages}
             inkStyle={inkStyle}
             initialDuetSlug={initialDuetSlug}
-            onOpenProofDrawer={() => setProofOpen(true)}
+            onOpenProofDrawer={(tab = "ranges") => {
+              setProofInitialTab(tab);
+              setProofOpen(true);
+            }}
           />
         )}
       </main>
 
-      {/* Quiet Bottom-Right Colophon Trigger for AWS Judges */}
+      {/* Quiet Colophon Trigger: inline centered footer on mobile, bottom-right pill on desktop */}
+      <div className="sm:hidden flex justify-center pt-2 pb-4 px-4">
+        <button
+          type="button"
+          onClick={() => {
+            setProofInitialTab("ranges");
+            setProofOpen(true);
+          }}
+          className="px-3.5 py-2 rounded-full border text-[11px] font-mono-tab font-medium flex items-center gap-1.5 cursor-pointer"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-strong)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          <Terminal className="w-3.5 h-3.5" style={{ color: "var(--ink-b)" }} />
+          <span>Engine Proof</span>
+        </button>
+      </div>
+
       <button
         type="button"
-        onClick={() => setProofOpen(true)}
-        className="fixed bottom-4 right-4 z-30 px-3 py-1.5 rounded-full border text-[11px] font-mono-tab font-medium flex items-center gap-1.5 cursor-pointer backdrop-blur-md transition-opacity hover:opacity-100 opacity-85"
+        onClick={() => {
+          setProofInitialTab("ranges");
+          setProofOpen(true);
+        }}
+        className="hidden sm:flex fixed bottom-4 right-4 z-30 px-3 py-1.5 rounded-full border text-[11px] font-mono-tab font-medium items-center gap-1.5 cursor-pointer backdrop-blur-md transition-opacity hover:opacity-100 opacity-85"
         style={{
           backgroundColor: "var(--bg-glass)",
           borderColor: "var(--border-strong)",
@@ -462,8 +488,10 @@ export function UndertextWorkbench() {
       </button>
 
       <EngineProofDrawer
+        key={proofOpen ? `open-${proofInitialTab}` : "closed"}
         isOpen={proofOpen}
         onClose={() => setProofOpen(false)}
+        initialTab={proofInitialTab}
         wireLogs={wireLogs}
         activePoem={proofPoem}
         activeTwin={twins[0] ?? null}

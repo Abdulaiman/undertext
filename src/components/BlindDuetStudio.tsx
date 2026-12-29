@@ -20,12 +20,15 @@ import {
   wordTiltDeg,
   type InkStyle,
 } from "@/lib/multirange";
-import type { BookPageSeed } from "@/lib/public-domain-pages";
+import {
+  STARTER_POEMS,
+  type BookPageSeed,
+} from "@/lib/public-domain-pages";
 import {
   commitBlindDuetSlot,
   createBlindDuetAndSealSlotA,
   fetchBlindDuet,
-  getOrCreatePoetToken,
+  getOrStartSessionDemoDuet,
   startFreshJudgeDemoDuet,
   type BlindDuetRecord,
   type DuetSubmissionRecord,
@@ -36,7 +39,7 @@ interface BlindDuetStudioProps {
   pages: BookPageSeed[];
   inkStyle: InkStyle;
   initialDuetSlug?: string | null;
-  onOpenProofDrawer: () => void;
+  onOpenProofDrawer: (tab?: "ranges" | "rls") => void;
 }
 
 export function BlindDuetStudio({
@@ -49,14 +52,14 @@ export function BlindDuetStudio({
   const [duet, setDuet] = useState<BlindDuetRecord | null>(null);
   const [subs, setSubs] = useState<DuetSubmissionRecord[]>([]);
   const [draftKept, setDraftKept] = useState<number[]>([]);
-  const [labelInput, setLabelInput] = useState("Guest Poet B");
+  const [labelInput, setLabelInput] = useState("Poet B");
   const [titleInput, setTitleInput] = useState("");
+  const [sampleCursor, setSampleCursor] = useState(1);
   const [busy, setBusy] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [previewBlackout, setPreviewBlackout] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
-  const [lastMergeAction, setLastMergeAction] = useState<string | null>(null);
   const duetReqRef = useRef(0);
 
   const loadDuet = async (slugOrId: string) => {
@@ -70,7 +73,6 @@ export function BlindDuetStudio({
       setSubs(res.visibleSubmissions);
       setDraftKept([]);
       setPreviewBlackout(false);
-      setLastMergeAction(null);
     } finally {
       if (reqId === duetReqRef.current) setInitializing(false);
     }
@@ -88,7 +90,6 @@ export function BlindDuetStudio({
       setSubs(res.visibleSubmissions);
       setDraftKept([]);
       setPreviewBlackout(false);
-      setLastMergeAction(null);
     } finally {
       if (reqId === duetReqRef.current) {
         setBusy(false);
@@ -104,7 +105,7 @@ export function BlindDuetStudio({
       setInitializing(true);
       const res = initialDuetSlug
         ? await fetchBlindDuet(initialDuetSlug)
-        : await startFreshJudgeDemoDuet(page.id);
+        : await getOrStartSessionDemoDuet(page.id);
       if (!active || reqId !== duetReqRef.current) return;
       setDuet(res.duet);
       setSubs(res.visibleSubmissions);
@@ -155,17 +156,16 @@ export function BlindDuetStudio({
   };
 
   const handleQuickPickDraft = () => {
-    // Pick 7 evocative words different from typical opening words
-    const picks: number[] = [];
-    for (let i = 18; i < duetPage.word_count && picks.length < 7; i += 21) {
-      picks.push(i);
-    }
-    setDraftKept(picks);
+    const pool = STARTER_POEMS.filter((s) => s.page_id === duetPage.id);
+    if (pool.length === 0) return;
+    const pick = pool[sampleCursor % pool.length];
+    setSampleCursor((c) => c + 1);
+    setDraftKept([...pick.kept_indices]);
   };
 
   const handleCreateOwnDuet = async () => {
     if (draftKept.length === 0) {
-      setErrorMsg("Pick at least 1 word before sealing Slot A.");
+      setErrorMsg("Pick at least 1 word before sealing Poet A.");
       return;
     }
     setBusy(true);
@@ -174,7 +174,7 @@ export function BlindDuetStudio({
       const res = await createBlindDuetAndSealSlotA({
         pageId: page.id,
         title: titleInput || `${page.title} Blind Duet`,
-        authorLabel: labelInput || "Partner A",
+        authorLabel: labelInput || "Poet A",
         keptIndices: draftKept,
         inkStyle,
       });
@@ -183,6 +183,7 @@ export function BlindDuetStudio({
         return;
       }
       await loadDuet(res.duet.slug);
+      setLabelInput("Poet B");
     } finally {
       setBusy(false);
     }
@@ -191,7 +192,7 @@ export function BlindDuetStudio({
   const handleSealPartnerB = async () => {
     if (!duet) return;
     if (draftKept.length === 0) {
-      setErrorMsg("Keep at least 1 word before sealing Partner B.");
+      setErrorMsg("Keep at least 1 word before sealing your poem.");
       return;
     }
     setBusy(true);
@@ -200,19 +201,19 @@ export function BlindDuetStudio({
       const res = await commitBlindDuetSlot({
         duetId: duet.id,
         slot: "B",
-        authorLabel: labelInput || "Partner B",
+        authorLabel: labelInput || "Poet B",
         keptIndices: draftKept,
         inkStyle,
         pageId: duet.page_id,
       });
       if (!res.ok || !res.result) {
-        setErrorMsg(res.error ?? "Failed to seal Partner B.");
+        setErrorMsg(res.error ?? "Failed to seal Poet B.");
         return;
       }
-      setLastMergeAction(res.result.merge_action);
       const updated = await fetchBlindDuet(duet.id);
       setDuet(updated.duet);
       setSubs(updated.visibleSubmissions);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setBusy(false);
     }
@@ -230,7 +231,20 @@ export function BlindDuetStudio({
     }
   };
 
-  const isMySlotA = Boolean(subA && subA.author_token === getOrCreatePoetToken());
+  // While sealed, RLS only returns Poet A's row if the current caller owns it.
+  const isMySlotA = Boolean(duet && duet.status === "sealed" && subA);
+
+  const duetUnchosenClass = previewBlackout
+    ? inkStyle === "charcoal"
+      ? "word-redacted-charcoal"
+      : inkStyle === "gold-leaf"
+        ? "word-redacted-gold"
+        : "word-redacted-india"
+    : inkStyle === "charcoal"
+      ? "word-draft-charcoal"
+      : inkStyle === "gold-leaf"
+        ? "word-draft-gold"
+        : "word-draft-india";
 
   return (
     <section className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 space-y-5 animate-folio-enter">
@@ -268,7 +282,7 @@ export function BlindDuetStudio({
             }}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>New Demo Room</span>
+            <span>Fresh Sealed Room</span>
           </button>
 
           <button
@@ -292,7 +306,7 @@ export function BlindDuetStudio({
               setSubs([]);
               setDraftKept([]);
               setPreviewBlackout(false);
-              setLabelInput("Partner A");
+              setLabelInput("Poet A");
               setTitleInput("");
             }}
             className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
@@ -330,7 +344,7 @@ export function BlindDuetStudio({
                   className="text-xs font-medium underline cursor-pointer"
                   style={{ color: "var(--ink-b)" }}
                 >
-                  Auto-pick 7 sample words
+                  Sample
                 </button>
               </div>
             </div>
@@ -342,7 +356,7 @@ export function BlindDuetStudio({
                     <span
                       role="button"
                       tabIndex={0}
-                      className={`word-token ${kept ? "word-kept" : previewBlackout ? "word-redacted-india" : "word-draft-india"}`}
+                      className={`word-token ${kept ? "word-kept" : duetUnchosenClass}`}
                       style={{
                         borderRadius: wordBrushRadius(page.id, idx),
                         transform: kept || !previewBlackout ? "rotate(0deg)" : `rotate(${wordTiltDeg(page.id, idx)}deg)`,
@@ -365,11 +379,12 @@ export function BlindDuetStudio({
           </div>
 
           <aside className="lg:col-span-4 studio-card rounded-2xl p-5 space-y-4">
-            <div className="folio-eyebrow">Seal Slot A &amp; Invite a Friend</div>
+            <div className="folio-eyebrow">Seal Poet A &amp; Invite a Friend</div>
             <div className="space-y-2.5 text-xs">
               <input
                 type="text"
                 id="duet-title-input"
+                name="duet-title"
                 aria-label="Duet Title"
                 value={titleInput}
                 onChange={(e) => setTitleInput(e.target.value)}
@@ -380,6 +395,7 @@ export function BlindDuetStudio({
               <input
                 type="text"
                 id="duet-author-a"
+                name="duet-author-a"
                 aria-label="Your Pen Name"
                 value={labelInput}
                 onChange={(e) => setLabelInput(e.target.value)}
@@ -394,7 +410,7 @@ export function BlindDuetStudio({
                 <pre className="font-book text-[1.08rem] leading-[1.6] whitespace-pre-wrap">{draftPoemText}</pre>
               ) : (
                 <p className="font-book italic text-sm" style={{ color: "var(--text-muted)" }}>
-                  Tap words on the page to draft Slot A.
+                  Tap words on the page to draft your poem.
                 </p>
               )}
             </div>
@@ -409,7 +425,7 @@ export function BlindDuetStudio({
               style={{ backgroundColor: "var(--ink-a)", color: "#fcfaf5" }}
             >
               <Lock className="w-3.5 h-3.5" />
-              <span>{busy ? "Sealing..." : "Seal Slot A & Create Invite Link"}</span>
+              <span>{busy ? "Sealing..." : "Seal Poet A & Create Invite Link"}</span>
             </button>
           </aside>
         </div>
@@ -426,7 +442,7 @@ export function BlindDuetStudio({
             <div className="flex items-center gap-2">
               <Lock className="w-4 h-4" style={{ color: "var(--ink-a)" }} />
               <span className="folio-eyebrow" style={{ color: "var(--ink-a)" }}>
-                Slot A · {isMySlotA ? "Your Sealed Half" : "Partner A Sealed"}
+                Poet A · {isMySlotA ? "Your Sealed Poem" : "Sealed & Waiting"}
               </span>
             </div>
 
@@ -438,7 +454,7 @@ export function BlindDuetStudio({
                   </pre>
                 </div>
                 <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                  Share this invite link with a friend. They cannot see your poem until they seal Slot B.
+                  Share this invite link with a friend. They cannot see your poem until they seal theirs. You can also carve Poet B below to test the reveal yourself.
                 </p>
                 <button
                   type="button"
@@ -461,29 +477,73 @@ export function BlindDuetStudio({
                     Sealed Until You Finish
                   </div>
                   <p className="text-[11px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                    Partner A has sealed their poem. It is held privately on the
-                    server until you seal yours on the right — then both poems
-                    appear together.
+                    Poet A has already sealed a poem from this page. It is held
+                    privately on the server until you seal your half — then both
+                    poems appear together.
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={onOpenProofDrawer}
+                  onClick={() => onOpenProofDrawer("rls")}
                   className="w-full py-2 rounded-xl border text-xs font-medium cursor-pointer"
                   style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
                 >
-                  Inspect Server Proof ↗
+                  How is it kept secret? ↗
                 </button>
               </>
             )}
           </div>
 
-          {/* Partner B Live Carving Leaf */}
+          {/* Poet B Live Carving Leaf */}
           <div className="lg:col-span-8 space-y-4">
+            {/* Compact Top Action Bar so CTA & live draft preview are never buried below 180 words */}
+            <div className="studio-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex-1 min-w-[200px] space-y-1">
+                <div className="flex items-center gap-2 text-xs">
+                  <input
+                    type="text"
+                    id="duet-author-b"
+                    name="duet-author-b"
+                    aria-label="Your Name"
+                    value={labelInput}
+                    onChange={(e) => setLabelInput(e.target.value)}
+                    placeholder="Your Name"
+                    className="px-3 py-1.5 rounded-xl border outline-none w-36"
+                    style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
+                  />
+                  <span className="font-mono-tab text-[11px]" style={{ color: "var(--text-muted)" }}>
+                    {draftKept.length} words drafted
+                  </span>
+                </div>
+                {draftPoemText && (
+                  <p className="font-book text-sm truncate" style={{ color: "var(--text-primary)" }}>
+                    “{draftPoemText.replace(/\s+/g, " ")}”
+                  </p>
+                )}
+              </div>
+
+              {errorMsg && <span className="text-xs w-full" style={{ color: "var(--ink-a)" }}>{errorMsg}</span>}
+
+              <button
+                type="button"
+                disabled={busy || draftKept.length === 0}
+                onClick={() => void handleSealPartnerB()}
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-45 shrink-0"
+                style={{ backgroundColor: "var(--ink-b)", color: "#fcfaf5" }}
+              >
+                <Unlock className="w-3.5 h-3.5" />
+                <span>
+                  {busy
+                    ? "Sealing & revealing..."
+                    : "Seal My Poem & Reveal Both"}
+                </span>
+              </button>
+            </div>
+
             <div className="book-leaf rounded-2xl px-6 py-7 sm:px-10 sm:py-9 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: "var(--border-subtle)" }}>
                 <span className="folio-eyebrow">
-                  Slot B · Carve Blind on {duetPage.title} ({duetPage.pub_year})
+                  Poet B · Carve Blind on {duetPage.title} ({duetPage.pub_year})
                 </span>
                 <div className="flex items-center gap-3">
                   <button
@@ -501,7 +561,7 @@ export function BlindDuetStudio({
                     className="text-xs font-medium underline cursor-pointer"
                     style={{ color: "var(--ink-b)" }}
                   >
-                    Quick-pick 7 words
+                    Sample
                   </button>
                 </div>
               </div>
@@ -513,7 +573,7 @@ export function BlindDuetStudio({
                       <span
                         role="button"
                         tabIndex={0}
-                        className={`word-token ${kept ? "word-kept" : previewBlackout ? "word-redacted-india" : "word-draft-india"}`}
+                        className={`word-token ${kept ? "word-kept" : duetUnchosenClass}`}
                         style={{
                           borderRadius: wordBrushRadius(duetPage.id, idx),
                           transform: kept || !previewBlackout ? "rotate(0deg)" : `rotate(${wordTiltDeg(duetPage.id, idx)}deg)`,
@@ -534,41 +594,6 @@ export function BlindDuetStudio({
                 })}
               </div>
             </div>
-
-            <div className="studio-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs">
-                <input
-                  type="text"
-                  id="duet-author-b"
-                  aria-label="Your Name"
-                  value={labelInput}
-                  onChange={(e) => setLabelInput(e.target.value)}
-                  placeholder="Your Name"
-                  className="px-3 py-2 rounded-xl border outline-none w-40"
-                  style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
-                />
-                <span className="font-mono-tab text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  {draftKept.length} words drafted
-                </span>
-              </div>
-
-              {errorMsg && <span className="text-xs" style={{ color: "var(--ink-a)" }}>{errorMsg}</span>}
-
-              <button
-                type="button"
-                disabled={busy || draftKept.length === 0}
-                onClick={() => void handleSealPartnerB()}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-45"
-                style={{ backgroundColor: "var(--ink-b)", color: "#fcfaf5" }}
-              >
-                <Unlock className="w-3.5 h-3.5" />
-                <span>
-                  {busy
-                    ? "Sealing & revealing..."
-                    : "Seal My Poem & Reveal Both"}
-                </span>
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -587,7 +612,6 @@ export function BlindDuetStudio({
                 {duet.shared_word_count === 0
                   ? "0 shared words! Two completely separate poems."
                   : `${duet.shared_word_count} shared hinge word${duet.shared_word_count === 1 ? "" : "s"} highlighted in gold.`}
-                {lastMergeAction ? " (Saved cleanly on the server.)" : ""}
               </span>
             </div>
             <button
@@ -630,7 +654,7 @@ export function BlindDuetStudio({
               {subA && (
                 <div className="studio-card rounded-2xl p-5 border-l-4 space-y-2" style={{ borderLeftColor: "var(--ink-a)" }}>
                   <div className="folio-eyebrow" style={{ color: "var(--ink-a)" }}>
-                    Slot A · {subA.author_label}
+                    Poet A · {subA.author_label}
                   </div>
                   <pre className="font-book text-[1.1rem] leading-[1.6] whitespace-pre-wrap">{subA.poem_text}</pre>
                 </div>
@@ -638,7 +662,7 @@ export function BlindDuetStudio({
               {subB && (
                 <div className="studio-card rounded-2xl p-5 border-l-4 space-y-2" style={{ borderLeftColor: "var(--ink-b)" }}>
                   <div className="folio-eyebrow" style={{ color: "var(--ink-b)" }}>
-                    Slot B · {subB.author_label}
+                    Poet B · {subB.author_label}
                   </div>
                   <pre className="font-book text-[1.1rem] leading-[1.6] whitespace-pre-wrap">{subB.poem_text}</pre>
                 </div>

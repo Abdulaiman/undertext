@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { KeyRound, LogOut, X } from "lucide-react";
 import {
-  hasConfiguredAmplifyBackend,
   signInEmail,
   signOutPoet,
   signUpEmail,
@@ -31,8 +30,6 @@ export function AuthModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
-
-  const isLive = hasConfiguredAmplifyBackend();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,9 +101,7 @@ export function AuthModal({
               Poet Account (Optional)
             </h2>
             <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              {isLive
-                ? "Powered by AWS Amplify Gen 3 Managed Better Auth"
-                : "Local Parity Mode — no login required to carve or duet"}
+              Optional — sync your pen name across devices
             </p>
           </div>
         </div>
@@ -125,8 +120,8 @@ export function AuthModal({
               <div className="font-mono-tab opacity-90">{user.email}</div>
             </div>
             <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              Poems you carve and Blind Duet slots you seal are now linked to
-              your Better Auth identity alongside your browser token.
+              Poems you carve and Blind Duet poems you seal are now linked to
+              your account across devices.
             </p>
             <button
               type="button"

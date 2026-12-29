@@ -21,6 +21,7 @@ import { formatMultirangePreview } from "@/lib/multirange";
 interface EngineProofDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: "ranges" | "rls";
   wireLogs: WireLogEntry[];
   activePoem: PoemRecord | null;
   activeTwin: PoemRecord | null;
@@ -30,12 +31,13 @@ interface EngineProofDrawerProps {
 export function EngineProofDrawer({
   isOpen,
   onClose,
+  initialTab = "ranges",
   wireLogs,
   activePoem,
   activeTwin,
   demoDuetId,
 }: EngineProofDrawerProps) {
-  const [tab, setTab] = useState<"ranges" | "rls">("ranges");
+  const [tab, setTab] = useState<"ranges" | "rls">(initialTab);
   const [collisionResult, setCollisionResult] = useState<{
     rejected: boolean;
     status: number;

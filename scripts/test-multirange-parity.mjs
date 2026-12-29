@@ -90,6 +90,30 @@ for (const page of BOOK_PAGES) {
     }
     const back = parseMultirange(s.spans);
     assert.deepEqual(back, s.kept_indices, `Starter ${s.id} multirange mismatch`);
+
+    // Enforce true erasure poetry: <= 3 consecutive source words
+    let run = 1;
+    let maxRun = 1;
+    for (let k = 1; k < s.kept_indices.length; k++) {
+      if (s.kept_indices[k] === s.kept_indices[k - 1] + 1) {
+        run++;
+        if (run > maxRun) maxRun = run;
+      } else {
+        run = 1;
+      }
+    }
+    assert(
+      maxRun <= 3,
+      `Starter ${s.id} has ${maxRun} consecutive words (must be <= 3 for true erasure): ${JSON.stringify(s.poem_text)}`
+    );
+
+    // Enforce full-page weaving so Dual-Ink X-Ray braids poems across the same paragraphs
+    const spanSpread =
+      s.kept_indices[s.kept_indices.length - 1] - s.kept_indices[0];
+    assert(
+      spanSpread >= 55,
+      `Starter ${s.id} only spans ${spanSpread} words (must be >= 55 to weave across page)`
+    );
   }
 
   for (let i = 0; i < pageStarters.length; i++) {

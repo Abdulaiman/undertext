@@ -4,23 +4,21 @@
 **Competition:** AWS *"Amplify Your Ideas"* (`#personal-expression`)  
 **Stack:** AWS Amplify Gen 3 (`amplify.jsonc`, Next.js 16.5.3, `@aws-amplifygen3/adapter-nextjs`, Managed Serverless PostgreSQL 17, PostgREST `/rest`, Row-Level Security, Managed Better Auth)
 
-## 1. Official `aws-amplify` Skill Installation & MCP Setup
+## 1. Official `aws-amplify` Skill Active in `undertext`
 
-Authenticated via `aws login` (`aws-cli/2.44.8`) with the official **AWS Agent Toolkit** (`aws-amplify` skill `v3` + AWS MCP Server configured for `us-east-1` + automatic update hooks):
+Authenticated via `aws login` (`aws-cli/2.44.8`) with the official **AWS Agent Toolkit** `aws-amplify` skill (`metadata.version: "3"`) installed globally once per machine and active inside `undertext`:
 
-### Installing `[3/26] aws-amplify`
-![Installing AWS Amplify Skill](./proof/02-installing-aws-amplify-skill.png)
-
-### Skills & MCP Server Configured
-![AWS Skills and MCP Server Configured](./proof/03-skills-and-mcp-configured.png)
-
-### Automatic Skill Update Hooks Enabled
-![Automatic Skill Update Hooks](./proof/04-auto-update-hooks-complete.png)
+![AWS CLI and Official aws-amplify Skill Verified in UNDERTEXT](./proof/01-aws-amplify-skill-proof.png)
 
 ## 2. Key Amplify Gen 3 & PostgreSQL 17 Decisions Guided by the Skill
 
 1. **`amplify.jsonc` Free-Tier Cap:** Configured `maxBackendCapacityUnits: 1` for both `preview` and `production` so database compute cannot exceed the `$0/mo` Basic Plan cap.
-2. **Allowlisted Extension Schema:** Installed `btree_gist` into `extensions` schema (`CREATE EXTENSION IF NOT EXISTS "btree_gist" WITH SCHEMA extensions CASCADE;`) and set `SET search_path = public, extensions` on all `SECURITY DEFINER` RPCs.
-3. **InitPlan-Cached RLS with `text` `auth.uid()`:** Modeled user foreign keys as `text` referencing `auth."user"(id) ON DELETE SET NULL`, wrapped identity checks as `(SELECT auth.uid())`, and added header-token fallback (`x-undertext-token`) on `duet_submissions` so zero-login Blind Duets stay sealed until revealed.
-4. **Canonical `int4multirange` Helpers:** Replaced missing `cardinality(int4multirange)` with `IMMUTABLE` `public.span_word_count(int4multirange)` and rewrote disjoint twin matching as positive containment `p.spans <@ (page_universe - target.spans)` so PostgreSQL's composite `btree_gist` index accelerates lookups.
-5. **Sub-20 KB Seed Migration:** Generated `migrations/20261229100005_seed_undertext_5_classics_and_30_starters.sql` (`17.1 KB`) directly from TypeScript source—well under Amplify Gen 3's `1 MB` per-migration ceiling.
+2. **Allowlisted Extension Schema:** Installed `btree_gist` into the `extensions` schema and set `SET search_path = public, extensions` on all RPCs.
+3. **InitPlan-Cached RLS & Token Isolation:** Modeled user foreign keys as `text` referencing `auth."user"(id) ON DELETE SET NULL`, wrapped identity checks as `(SELECT auth.uid())`, revoked column-level `SELECT` on both `blind_duets.creator_token` and `duet_submissions.author_token`, and eliminated direct `INSERT`/`UPDATE` on `duet_submissions` and `blind_duets` in favor of hardened RPCs (`rpc_create_blind_duet`, `rpc_commit_blind_duet`).
+4. **Canonical `int4multirange` Helpers & Server Integrity:** Replaced missing `cardinality(int4multirange)` with `IMMUTABLE` `public.span_word_count(int4multirange)`, rewrote disjoint twin matching as positive containment `p.spans <@ (page_universe - target.spans)` backed by a composite `btree_gist` index, and derived `poem_text` strictly server-side via `public.extract_poem_text()` so forged text can never be injected.
+5. **5 Clean, Ordered Migrations (Never Editing Applied Ones):**
+   - `20261229100000_undertext_pg17_kernel_and_rls.sql` — schema, `btree_gist`, triggers, RLS, RPCs.
+   - `20261229100005_seed_undertext_5_classics_and_30_starters.sql` — 5 pre-1928 public-domain folios + 30 starters + demo duets (`17.1 KB`).
+   - `20261229120000_poetic_starters_and_ephemeral_judge_demo.sql` — updated starters + `rpc_start_judge_demo_duet()`.
+   - `20261229121500_hide_blind_duet_creator_token.sql` — revoked `SELECT` on `blind_duets.creator_token`.
+   - `20261229130000_hardening_rls_integrity_and_erasure_starters.sql` — full security hardening (column-level `SELECT`, server-derived `poem_text`, locked `duet-demo-sealed`, atomic `rpc_create_blind_duet`, TTL pruning, `SECURITY INVOKER` trigger, bounded Tier-2 scan) + 30 true full-page-weaving erasure poems (`<= 3` consecutive words).

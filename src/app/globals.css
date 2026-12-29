@@ -45,13 +45,13 @@
   --redact-gold-bg: linear-gradient(120deg, #b88e3d 0%, #e2c476 52%, #b08330 100%);
   --redact-gold-text: rgba(27, 23, 19, 0.22);
 
-  /* Legible Drafting Washes (default while carving — every word stays effortless to read) */
+  /* Legible Drafting Washes (default while carving — visibly distinct per ink finish) */
   --draft-india-bg: rgba(26, 25, 24, 0.085);
   --draft-india-text: rgba(43, 38, 33, 0.72);
-  --draft-charcoal-bg: rgba(60, 55, 50, 0.11);
-  --draft-charcoal-text: rgba(43, 38, 33, 0.72);
-  --draft-gold-bg: rgba(184, 142, 61, 0.18);
-  --draft-gold-text: rgba(66, 48, 16, 0.8);
+  --draft-charcoal-bg: rgba(60, 55, 50, 0.16);
+  --draft-charcoal-text: rgba(34, 30, 26, 0.76);
+  --draft-gold-bg: rgba(196, 152, 58, 0.24);
+  --draft-gold-text: rgba(74, 52, 12, 0.86);
 
   --grain-opacity: 0.036;
   --grain-blend: multiply;
@@ -103,10 +103,10 @@
 
   --draft-india-bg: rgba(245, 239, 230, 0.075);
   --draft-india-text: rgba(226, 217, 203, 0.66);
-  --draft-charcoal-bg: rgba(245, 239, 230, 0.1);
-  --draft-charcoal-text: rgba(226, 217, 203, 0.68);
-  --draft-gold-bg: rgba(201, 164, 85, 0.16);
-  --draft-gold-text: rgba(242, 216, 152, 0.78);
+  --draft-charcoal-bg: rgba(168, 157, 142, 0.16);
+  --draft-charcoal-text: rgba(235, 227, 214, 0.74);
+  --draft-gold-bg: rgba(208, 168, 78, 0.24);
+  --draft-gold-text: rgba(248, 224, 158, 0.86);
 
   --grain-opacity: 0.04;
   --grain-blend: screen;

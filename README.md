@@ -3,6 +3,7 @@
 **Negative-Space Blackout Poetry & Blind-Duet Erasure Studio — Powered by AWS Amplify Gen 3 & PostgreSQL 17**
 
 > **AWS "Amplify Your Ideas" Competition Submission** • Category: `#personal-expression`  
+> **Live Preview:** https://preview-45kd--undertext.amplify.app  
 > **Zero Login Wall • Zero Generative AI • Zero S3 Storage • Runs on the Amplify Basic Plan (`$0/mo`)**  
 > **Agentic Build Proof:** Built with the official [AWS Agent Toolkit `aws-amplify` skill (v3)](docs/agent-toolkit-proof.md)
 
@@ -10,10 +11,10 @@
 
 ## What UNDERTEXT Does
 
-**UNDERTEXT** starts from a classic pre-1928 public-domain book page (*Frankenstein*, *Moby-Dick*, *Pride and Prejudice*, *Leaves of Grass*, *Songs of Experience*) and lets anyone carve a blackout poem in 15 seconds—then adds **two things single-player erasure makers don't offer**:
+**UNDERTEXT** starts from a classic pre-1928 public-domain book page (*Frankenstein*, *Moby-Dick*, *Pride and Prejudice*, *Leaves of Grass*, *Songs of Experience*) and lets anyone carve a blackout poem in seconds—then adds **two mechanics the blackout tools I tried didn't offer**:
 
 1. **Negative-Space Twins (`0` Shared Words):** Every poem leaves behind unchosen words. I haven't seen another blackout tool do this: UNDERTEXT asks **PostgreSQL 17 (`int4multirange` + `btree_gist`)** for a second poem carved *strictly inside the exact words you left out*—then dissolves the ink to reveal both poems interlocked on one page (**Vermilion** vs. **Prussian Blue**). You can also click **Carve Its Negative Space** on any poem to hold back its words and write a mathematically disjoint reply.
-2. **Blind Duets (Mutual Reveal):** Send a 1-click invite link (`?duet=<slug>`) so two poets carve the same page strictly blind. **PostgREST Row-Level Security** physically withholds each poet's submission (`0 rows` even in browser DevTools) until both commit—when **PostgreSQL 17 `MERGE`** unveils both poems simultaneously. Every visitor clicking **New Demo Room** gets their own isolated sealed room via `rpc_start_judge_demo_duet()`.
+2. **Blind Duets (Mutual Reveal):** Send a 1-click invite link (`?duet=<slug>`) so two poets carve the same page strictly blind. **PostgREST Row-Level Security** physically withholds each poet's submission (`0 rows` even in browser DevTools) until both commit—when **PostgreSQL 17 `MERGE`** unveils both poems simultaneously. Every visitor clicking **Fresh Sealed Room** gets their own isolated sealed room via `rpc_start_judge_demo_duet()`.
 
 ---
 
@@ -21,9 +22,9 @@
 
 | Pillar | What You Do | Load-Bearing AWS Amplify Gen 3 / PG17 Mechanic |
 |---|---|---|
-| **`01 Carve`** | Tap or drag legible drafting washes (India Ink, Charcoal, or Gold-Leaf) across 5 public-domain folios; toggle **Preview Ink** to see the finished blackout page, export clean PNG cards, or copy `?poem=<slug>` share links. | Canonical half-open `int4multirange` spans (`~40 bytes/poem`, zero S3) + `BEFORE INSERT` bounds & disjoint-reply trigger (`SQLSTATE 23514`). |
-| **`02 Negative-Space Twin`** | Watch the 2.8s Dual-Ink X-Ray Interlock bloom, switch `[Poem A / X-Ray / Twin B]`, inspect gold hinge words on Closest Counterparts, or click **Carve Its Negative Space**. | Composite `btree_gist` index `(page_id, spans)` accelerating positive containment `p.spans <@ (page_universe - target.spans)` + 6 honestly-badged, hand-crafted disjoint `Starter Anthology` poems per page. |
-| **`03 Blind Duet`** | Create a real shareable `?duet=<slug>` invite, launch an isolated **New Demo Room** (Slot A sealed, Slot B open), or click **View Revealed Example**. | `duet_submissions` **Row-Level Security** (`0 rows` until revealed) + `rpc_start_judge_demo_duet()` (fresh sealed room per visitor) + atomic **PG17 `MERGE ... RETURNING merge_action()`** reveal RPC (`rpc_commit_blind_duet`). |
+| **`01 Carve`** | Tap or drag legible drafting washes (India Ink, Charcoal, or Gold-Leaf) across 5 public-domain folios; toggle **Preview Ink** to see the finished blackout page, export word-wrapped PNG cards, or copy `?poem=<slug>` share links. | Compact `int4multirange` spans (under `150 bytes` of range data, zero S3) + server-derived `poem_text` + `BEFORE INSERT` bounds & disjoint-reply trigger (`SQLSTATE 23514`). |
+| **`02 Negative-Space Twin`** | Watch the ~2.5s Dual-Ink X-Ray Interlock bloom, switch `[Poem A / X-Ray / Twin B]`, inspect gold hinge words on Closest Counterparts, or click **Carve Its Negative Space**. | Composite `btree_gist` index `(page_id, spans)` accelerating positive containment `p.spans <@ (page_universe - target.spans)` + 6 honestly-badged, full-page-weaving `Starter Anthology` erasure poems per page (`<= 3` consecutive words). |
+| **`03 Blind Duet`** | Create a real shareable `?duet=<slug>` invite via atomic `rpc_create_blind_duet()`, launch an isolated **Fresh Sealed Room** (Poet A sealed, Poet B open), or click **View Revealed Example**. | Column-hardened **Row-Level Security** (`0 rows` until revealed; secret tokens never exposed via PostgREST) + `rpc_start_judge_demo_duet()` (auto-pruned after 12h) + atomic **PG17 `MERGE ... RETURNING merge_action()`** reveal RPC (`rpc_commit_blind_duet`). |
 
 Open **`>_ Engine Proof`** in the bottom-right corner at any time to inspect live `/rest` packets, fire a real 1-word collision (`SQLSTATE 23514`), or re-query a sealed Blind Duet (`0 rows`).
 
@@ -57,7 +58,10 @@ Open http://localhost:3000. Offline local parity mirrors all PostgreSQL 17 `int4
 ```bash
 npx @aws-amplifygen3/adapter-nextjs
 aws login
+# Deploy preview environment (default):
 aws amplifygen3 deploy --region us-east-1
+# Deploy production environment:
+aws amplifygen3 deploy -e production --region us-east-1
 ```
 
 ## Public-Domain Corpus & Hygiene

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { BookOpen, Feather, Moon, Sun, User, UserCheck, Users } from "lucide-react";
+import { BookOpen, Feather, Moon, Sun, User, UserCheck } from "lucide-react";
 import type { BookPageSeed } from "@/lib/public-domain-pages";
 import type { AuthUser } from "@/lib/undertext-client";
 
@@ -44,12 +44,12 @@ export function FolioHeader({
         borderColor: "var(--border-subtle)",
       }}
     >
-      <div className="max-w-[1440px] h-full mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 flex-nowrap">
+      <div className="max-w-[1440px] h-full mx-auto px-2 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-2 flex-nowrap overflow-hidden">
         {/* Left: Wordmark */}
         <button
           type="button"
           onClick={() => onSelectTab("carve")}
-          className="flex items-center gap-2 shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+          className="flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
         >
           <span
             className="w-7 h-7 rounded-md flex items-center justify-center border shrink-0"
@@ -61,7 +61,7 @@ export function FolioHeader({
           >
             <Feather className="w-3.5 h-3.5" />
           </span>
-          <span className="font-book text-xl sm:text-[22px] font-semibold tracking-tight leading-none">
+          <span className="font-book text-[16px] sm:text-[22px] font-semibold tracking-tight leading-none">
             UNDERTEXT
           </span>
         </button>
@@ -82,7 +82,7 @@ export function FolioHeader({
                 key={t.id}
                 type="button"
                 onClick={() => onSelectTab(t.id)}
-                className="px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
+                className="px-2 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap"
                 style={
                   active
                     ? {
@@ -114,6 +114,8 @@ export function FolioHeader({
               style={{ color: "var(--text-muted)" }}
             />
             <select
+              id="header-folio-select"
+              name="folio"
               value={selectedPageId}
               onChange={(e) => onSelectPage(e.target.value)}
               aria-label="Choose classic public-domain book folio"
@@ -135,12 +137,17 @@ export function FolioHeader({
           <button
             type="button"
             onClick={onToggleTheme}
+            aria-label={
+              theme === "light"
+                ? "Switch to Ink-Room (Dark Mode)"
+                : "Switch to Archival Paper (Light Mode)"
+            }
             title={
               theme === "light"
                 ? "Switch to Ink-Room (Dark Mode)"
                 : "Switch to Archival Paper (Light Mode)"
             }
-            className="px-2.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:opacity-85 transition-opacity whitespace-nowrap"
+            className="px-2 sm:px-2.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:opacity-85 transition-opacity whitespace-nowrap"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-subtle)",
@@ -163,8 +170,9 @@ export function FolioHeader({
           <button
             type="button"
             onClick={onOpenAuth}
+            aria-label={user ? `Account: ${user.name}` : "Sign In"}
             title="Optional sign-in to keep your poet attribution across devices"
-            className="px-2.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:opacity-85 transition-opacity whitespace-nowrap"
+            className="px-2 sm:px-2.5 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:opacity-85 transition-opacity whitespace-nowrap"
             style={
               user
                 ? {
@@ -188,11 +196,7 @@ export function FolioHeader({
               </>
             ) : (
               <>
-                {activeTab === "duet" ? (
-                  <Users className="w-3.5 h-3.5" />
-                ) : (
-                  <User className="w-3.5 h-3.5" />
-                )}
+                <User className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Sign In</span>
               </>
             )}

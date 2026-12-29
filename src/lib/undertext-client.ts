@@ -42,7 +42,7 @@ export interface BlindDuetRecord {
   slug: string;
   page_id: string;
   title: string;
-  creator_token: string;
+  creator_token?: string;
   status: "sealed" | "revealed";
   shared_word_count: number | null;
   revealed_at: string | null;
@@ -53,7 +53,7 @@ export interface DuetSubmissionRecord {
   duet_id: string;
   slot: "A" | "B";
   author_user_id: string | null;
-  author_token: string;
+  author_token?: string;
   author_label: string;
   spans: string;
   poem_text: string;
@@ -157,7 +157,11 @@ export function getOrCreatePoetToken(): string {
     cachedPoetToken = fresh;
     return fresh;
   } catch {
-    cachedPoetToken = `pt-${Math.random().toString(36).slice(2, 16)}`;
+    const fallback =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID().replace(/-/g, "").slice(0, 20)
+        : Date.now().toString(36);
+    cachedPoetToken = `pt-${fallback}`;
     return cachedPoetToken;
   }
 }
@@ -426,7 +430,6 @@ function buildInitialLocalDb(): LocalParityDb {
 
   const frankA = STARTER_POEMS.find((s) => s.id === "starter-frank-1")!;
   const frankB = STARTER_POEMS.find((s) => s.id === "starter-frank-2")!;
-  const frankC = STARTER_POEMS.find((s) => s.id === "starter-frank-3")!;
 
   const duets: BlindDuetRecord[] = [
     {
@@ -434,7 +437,6 @@ function buildInitialLocalDb(): LocalParityDb {
       slug: "demo-frankenstein-duet",
       page_id: "frankenstein-1818",
       title: "Opening Night Blind Duet",
-      creator_token: "starter-sealed-token-a",
       status: "sealed",
       shared_word_count: null,
       revealed_at: null,
@@ -444,8 +446,7 @@ function buildInitialLocalDb(): LocalParityDb {
       id: "duet-demo-revealed",
       slug: "demo-frank-interlock",
       page_id: "frankenstein-1818",
-      title: "November & Rain (Starter Example)",
-      creator_token: "starter-revealed-token-a",
+      title: "Night & Rain (Starter Example)",
       status: "revealed",
       shared_word_count: 0,
       revealed_at: "2026-12-28T00:01:00Z",
@@ -458,8 +459,8 @@ function buildInitialLocalDb(): LocalParityDb {
       duet_id: "duet-demo-sealed",
       slot: "A",
       author_user_id: null,
-      author_token: "starter-sealed-token-a",
-      author_label: "Starter Anthology (Partner A)",
+      author_token: "local-only-sealed-ref",
+      author_label: "Starter Anthology (Poet A)",
       spans: frankA.spans,
       poem_text: frankA.poem_text,
       ink_style: "india-ink",
@@ -469,10 +470,10 @@ function buildInitialLocalDb(): LocalParityDb {
       duet_id: "duet-demo-revealed",
       slot: "A",
       author_user_id: null,
-      author_token: "starter-revealed-token-a",
+      author_token: "local-only-rev-a",
       author_label: "Starter Anthology (Poet A)",
-      spans: frankB.spans,
-      poem_text: frankB.poem_text,
+      spans: frankA.spans,
+      poem_text: frankA.poem_text,
       ink_style: "india-ink",
       committed_at: "2026-12-28T00:00:00Z",
     },
@@ -480,10 +481,10 @@ function buildInitialLocalDb(): LocalParityDb {
       duet_id: "duet-demo-revealed",
       slot: "B",
       author_user_id: null,
-      author_token: "starter-revealed-token-b",
+      author_token: "local-only-rev-b",
       author_label: "Starter Anthology (Poet B)",
-      spans: frankC.spans,
-      poem_text: frankC.poem_text,
+      spans: frankB.spans,
+      poem_text: frankB.poem_text,
       ink_style: "gold-leaf",
       committed_at: "2026-12-28T00:00:00Z",
     },
@@ -885,6 +886,10 @@ export async function fetchBlindDuet(slugOrId: string): Promise<{
   visibleSubmissions: DuetSubmissionRecord[];
   isLiveAws: boolean;
 }> {
+  if (!/^[a-zA-Z0-9_-]{2,80}$/.test(slugOrId)) {
+    return { duet: null, visibleSubmissions: [], isLiveAws: hasConfiguredAmplifyBackend() };
+  }
+
   if (hasConfiguredAmplifyBackend()) {
     const duetRes = await restFetch<BlindDuetRecord[]>(
       "GET",
@@ -892,12 +897,12 @@ export async function fetchBlindDuet(slugOrId: string): Promise<{
     );
     const duet = duetRes.ok ? duetRes.data?.[0] ?? null : null;
     if (duet) {
-      const subPath = `/rest/duet_submissions?duet_id=eq.${encodeURIComponent(duet.id)}&order=slot.asc`;
+      const subPath = `/rest/duet_submissions?select=duet_id,slot,author_user_id,author_label,spans,poem_text,ink_style,committed_at&duet_id=eq.${encodeURIComponent(duet.id)}&order=slot.asc`;
       const subRes = await restFetch<DuetSubmissionRecord[]>("GET", subPath);
       const subs = subRes.ok && subRes.data ? subRes.data : [];
       logWire({
         method: "GET",
-        endpoint: subPath,
+        endpoint: `/rest/duet_submissions?duet_id=eq.${duet.id}`,
         status: subRes.status,
         statusText: subRes.statusText,
         durationMs: subRes.durationMs,
@@ -979,37 +984,39 @@ export async function createBlindDuetAndSealSlotA(input: {
   };
 
   if (hasConfiguredAmplifyBackend()) {
-    const dRes = await restFetch<BlindDuetRecord[]>(
+    const dRes = await restFetch<BlindDuetRecord>(
       "POST",
-      "/rest/blind_duets?select=id,slug,page_id,title,status,shared_word_count,revealed_at,created_at",
+      "/rest/rpc/rpc_create_blind_duet",
       {
-        body: duetPayload,
-        prefer: "return=representation",
+        tokenOverride: token,
+        body: {
+          p_page_id: input.pageId,
+          p_title: title,
+          p_author_label: input.authorLabel || "Poet A",
+          p_spans: spans,
+          p_ink_style: input.inkStyle,
+        },
       }
     );
-    if (!dRes.ok) {
+    logWire({
+      method: "POST",
+      endpoint: "/rest/rpc/rpc_create_blind_duet",
+      status: dRes.status,
+      statusText: dRes.ok ? dRes.statusText : "ERROR",
+      durationMs: dRes.durationMs,
+      rowCount: dRes.ok ? 1 : 0,
+      highlightNote: dRes.ok
+        ? `Created & sealed Poet A atomically (${dRes.data?.slug})`
+        : `Create rejected: ${dRes.errorText}`,
+      responsePreview: JSON.stringify(dRes.data ?? { error: dRes.errorText }, null, 2),
+      isConflict: !dRes.ok,
+      isLiveAws: true,
+    });
+    if (!dRes.ok || !dRes.data) {
       return { ok: false, duet: null, error: dRes.errorText };
     }
-    const created = dRes.data?.[0] ?? {
-      ...duetPayload,
-      shared_word_count: null,
-      revealed_at: null,
-      created_at: new Date().toISOString(),
-    };
-    const cRes = await commitBlindDuetSlot({
-      duetId: created.id,
-      slot: "A",
-      authorLabel: input.authorLabel || "Partner A",
-      keptIndices: kept,
-      inkStyle: input.inkStyle,
-      pageId: input.pageId,
-    });
-    if (!cRes.ok) {
-      return { ok: false, duet: null, error: cRes.error };
-    }
-    void spans;
     void poemText;
-    return { ok: true, duet: created, error: null };
+    return { ok: true, duet: dRes.data, error: null };
   }
 
   const db = readLocalDb();
@@ -1172,6 +1179,41 @@ export function resetLocalDemoDuet() {
   writeLocalDb(db);
 }
 
+const SESSION_DEMO_KEY = "undertext-session-demo-slug";
+
+/**
+ * Reuses the visitor's active ephemeral demo room slug across tab switches within
+ * one browser session so opening `03 Duet` doesn't mint extra DB rows every click.
+ */
+export async function getOrStartSessionDemoDuet(pageId = "frankenstein-1818"): Promise<{
+  duet: BlindDuetRecord | null;
+  visibleSubmissions: DuetSubmissionRecord[];
+  isLiveAws: boolean;
+}> {
+  if (typeof window !== "undefined") {
+    try {
+      const saved = window.sessionStorage.getItem(SESSION_DEMO_KEY);
+      if (saved && /^[a-zA-Z0-9_-]{2,80}$/.test(saved)) {
+        const existing = await fetchBlindDuet(saved);
+        if (existing.duet && existing.duet.status === "sealed") {
+          return existing;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  const fresh = await startFreshJudgeDemoDuet(pageId);
+  if (fresh.duet?.slug && typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem(SESSION_DEMO_KEY, fresh.duet.slug);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return fresh;
+}
+
 /**
  * Starts a fresh, isolated sealed Blind Duet demo room on PostgreSQL 17 so every
  * visitor or judge gets their own private sealed room without mutating a shared global demo.
@@ -1191,6 +1233,13 @@ export async function startFreshJudgeDemoDuet(pageId = "frankenstein-1818"): Pro
       body: { p_page_id: pageId },
     });
     if (res.ok && res.data?.slug) {
+      try {
+        if (typeof window !== "undefined") {
+          window.sessionStorage.setItem(SESSION_DEMO_KEY, res.data.slug);
+        }
+      } catch {
+        // Ignore storage error
+      }
       logWire({
         method: "POST",
         endpoint: "/rest/rpc/rpc_start_judge_demo_duet",
