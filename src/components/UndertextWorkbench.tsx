@@ -351,7 +351,7 @@ export function UndertextWorkbench() {
   }, [primaryPoem, keptIndices, activePage, authorLabel, inkStyle]);
 
   return (
-    <div className="min-h-screen flex flex-col pb-16">
+    <div className="min-h-screen flex flex-col pb-24">
       <FolioHeader
         activeTab={activeTab}
         onSelectTab={setActiveTab}

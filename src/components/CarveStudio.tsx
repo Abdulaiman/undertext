@@ -7,6 +7,8 @@ import {
   Check,
   Download,
   Eraser,
+  Eye,
+  EyeOff,
   Hand,
   Link2,
   Lock,
@@ -17,8 +19,6 @@ import {
 } from "lucide-react";
 import {
   extractPoemText,
-  formatMultirangePreview,
-  indicesToMultirange,
   parseMultirange,
   wordBrushRadius,
   wordTiltDeg,
@@ -70,6 +70,7 @@ export function CarveStudio({
 }: CarveStudioProps) {
   const [history, setHistory] = useState<number[][]>([]);
   const [toolMode, setToolMode] = useState<"carve" | "keep">("keep");
+  const [previewBlackout, setPreviewBlackout] = useState(false);
   const [touchScrollMode, setTouchScrollMode] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const dragState = useRef<{ active: boolean; targetKeep: boolean; seen: Set<number> }>({
@@ -87,11 +88,6 @@ export function CarveStudio({
   const poemText = useMemo(
     () => extractPoemText(page.words, keptIndices),
     [page.words, keptIndices]
-  );
-
-  const multirangeLiteral = useMemo(
-    () => indicesToMultirange(keptIndices),
-    [keptIndices]
   );
 
   const applyToken = (idx: number, wantKeep: boolean) => {
@@ -213,7 +209,7 @@ export function CarveStudio({
     ctx.fillStyle = "#827668";
     ctx.font = "500 18px monospace";
     ctx.fillText(
-      `UNDERTEXT  ·  ${formatMultirangePreview(keptIndices, 5)}  ·  PUBLIC DOMAIN`,
+      `UNDERTEXT  ·  ${page.author.toUpperCase()}  ·  PUBLIC DOMAIN`,
       104,
       canvas.height - 114
     );
@@ -224,12 +220,17 @@ export function CarveStudio({
     link.click();
   };
 
-  const redactClass =
-    inkStyle === "charcoal"
+  const unchosenClass = previewBlackout
+    ? inkStyle === "charcoal"
       ? "word-redacted-charcoal"
       : inkStyle === "gold-leaf"
         ? "word-redacted-gold"
-        : "word-redacted-india";
+        : "word-redacted-india"
+    : inkStyle === "charcoal"
+      ? "word-draft-charcoal"
+      : inkStyle === "gold-leaf"
+        ? "word-draft-gold"
+        : "word-draft-india";
 
   return (
     <section
@@ -272,9 +273,8 @@ export function CarveStudio({
               <strong>Carving Negative Space:</strong>{" "}
               <span>
                 {parentPoem.word_count_kept} words from{" "}
-                <em>{parentPoem.author_label}</em> are hard-locked in Vermilion.
-                PostgreSQL 17 guarantees your reply shares{" "}
-                <strong>0 words</strong>.
+                <em>{parentPoem.author_label}</em> are held back in Vermilion so
+                your reply is carved strictly from what remains.
               </span>
             </span>
           </div>
@@ -386,6 +386,37 @@ export function CarveStudio({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                onClick={() => setPreviewBlackout((v) => !v)}
+                aria-pressed={previewBlackout}
+                className="px-2.5 py-1 rounded-full border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:opacity-85"
+                style={
+                  previewBlackout
+                    ? {
+                        backgroundColor: "var(--text-primary)",
+                        borderColor: "var(--text-primary)",
+                        color: "var(--bg-leaf)",
+                      }
+                    : {
+                        backgroundColor: "var(--bg-surface)",
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-secondary)",
+                      }
+                }
+              >
+                {previewBlackout ? (
+                  <>
+                    <EyeOff className="w-3 h-3" />
+                    <span>Edit Words</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3 h-3" />
+                    <span>Preview Ink</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={handleQuickExample}
                 className="px-2.5 py-1 rounded-full border text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:opacity-80"
                 style={{
@@ -466,7 +497,7 @@ export function CarveStudio({
                   ? "word-token word-locked-parent"
                   : isKept
                     ? "word-token word-kept"
-                    : `word-token ${redactClass}`;
+                    : `word-token ${unchosenClass}`;
 
                 return (
                   <React.Fragment key={`${page.id}-${idx}`}>
@@ -478,7 +509,10 @@ export function CarveStudio({
                       className={className}
                       style={{
                         borderRadius: radius,
-                        transform: isKept ? "rotate(0deg)" : `rotate(${tilt}deg)`,
+                        transform:
+                          isKept || !previewBlackout
+                            ? "rotate(0deg)"
+                            : `rotate(${tilt}deg)`,
                         cursor: isLocked ? "not-allowed" : "pointer",
                       }}
                       onPointerDown={(e) => handleWordPointerDown(idx, e)}
@@ -601,7 +635,7 @@ export function CarveStudio({
             >
               <span>
                 {busy
-                  ? "Querying PostgreSQL 17..."
+                  ? "Finding your twin..."
                   : parentPoem
                     ? "Seal Disjoint Reply & View X-Ray"
                     : "Find My Negative-Space Twin"}
@@ -646,17 +680,6 @@ export function CarveStudio({
                 <Download className="w-3.5 h-3.5" />
                 <span>Save PNG</span>
               </button>
-            </div>
-
-            {/* Quiet Compact Multirange Chip */}
-            <div
-              className="pt-3 border-t flex items-center justify-between text-[10px] font-mono-tab"
-              style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}
-            >
-              <span>int4multirange</span>
-              <span className="truncate max-w-[200px]">
-                {formatMultirangePreview(multirangeLiteral, 4)}
-              </span>
             </div>
           </div>
         </aside>

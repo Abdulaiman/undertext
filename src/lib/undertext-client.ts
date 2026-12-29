@@ -1169,6 +1169,73 @@ export function resetLocalDemoDuet() {
 }
 
 /**
+ * Starts a fresh, isolated sealed Blind Duet demo room on PostgreSQL 17 so every
+ * visitor or judge gets their own private sealed room without mutating a shared global demo.
+ */
+export async function startFreshJudgeDemoDuet(pageId = "frankenstein-1818"): Promise<{
+  duet: BlindDuetRecord | null;
+  visibleSubmissions: DuetSubmissionRecord[];
+  isLiveAws: boolean;
+}> {
+  if (hasConfiguredAmplifyBackend()) {
+    const res = await restFetch<{
+      duet_id: string;
+      slug: string;
+      page_id: string;
+      status: "sealed";
+    }>("POST", "/rest/rpc/rpc_start_judge_demo_duet", {
+      body: { p_page_id: pageId },
+    });
+    if (res.ok && res.data?.slug) {
+      logWire({
+        method: "POST",
+        endpoint: "/rest/rpc/rpc_start_judge_demo_duet",
+        status: res.status,
+        statusText: res.statusText,
+        durationMs: res.durationMs,
+        rowCount: 1,
+        highlightNote: `Created isolated sealed demo room (${res.data.slug}) with server-side secret token`,
+        responsePreview: JSON.stringify(res.data, null, 2),
+        isLiveAws: true,
+      });
+      return fetchBlindDuet(res.data.slug);
+    }
+  }
+
+  // Local Parity fallback: create a fresh isolated room in localStorage
+  const db = readLocalDb();
+  const page = getBookPageById(pageId);
+  const starter =
+    STARTER_POEMS.find((s) => s.page_id === page.id) ?? STARTER_POEMS[0];
+  const rand = Math.random().toString(36).slice(2, 10);
+  const created: BlindDuetRecord = {
+    id: `judge-demo-${rand}`,
+    slug: `demo-${rand}`,
+    page_id: page.id,
+    title: `${page.title} Blind Duet`,
+    creator_token: `srv-local-${rand}`,
+    status: "sealed",
+    shared_word_count: null,
+    revealed_at: null,
+    created_at: new Date().toISOString(),
+  };
+  db.duets = [created, ...db.duets];
+  db.submissions.push({
+    duet_id: created.id,
+    slot: "A",
+    author_user_id: null,
+    author_token: created.creator_token,
+    author_label: "Starter Anthology (Partner A)",
+    spans: starter.spans,
+    poem_text: starter.poem_text,
+    ink_style: starter.ink_style,
+    committed_at: new Date().toISOString(),
+  });
+  writeLocalDb(db);
+  return fetchBlindDuet(created.slug);
+}
+
+/**
  * Fires a genuine 1-word collision POST against `trg_validate_poem_spans`
  * to prove PostgreSQL 17 SQLSTATE 23514 enforcement in the Engine Proof drawer.
  */

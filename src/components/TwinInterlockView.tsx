@@ -9,7 +9,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  formatMultirangePreview,
   parseMultirange,
   wordBrushRadius,
   wordTiltDeg,
@@ -102,8 +101,8 @@ export function TwinInterlockView({
           Carve a poem first to find its Negative-Space Twin
         </h2>
         <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-          Every poem leaves behind an unchosen negative space. PostgreSQL 17 searches
-          for a second poem carved strictly inside the words you blacked out.
+          Every poem leaves behind unchosen words. Find a second poem carved
+          strictly from the words you left untouched.
         </p>
         <button
           type="button"
@@ -307,7 +306,10 @@ export function TwinInterlockView({
                   >
                     <CheckCircle2 className="w-3 h-3" />
                     <span>
-                      SHARED WORDS: {sharedCount} · VERIFIED BY POSTGRES int4multirange
+                      SHARED WORDS: {sharedCount} ·{" "}
+                      {sharedCount === 0
+                        ? "EXACT NEGATIVE-SPACE MATCH"
+                        : "CLOSEST COUNTERPART"}
                     </span>
                   </span>
                 </div>
@@ -334,9 +336,6 @@ export function TwinInterlockView({
             <pre className="font-book text-[1.12rem] leading-[1.62] whitespace-pre-wrap">
               {primaryPoem.poem_text}
             </pre>
-            <div className="font-mono-tab text-[10px]" style={{ color: "var(--text-muted)" }}>
-              {formatMultirangePreview(primaryPoem.spans, 4)}
-            </div>
           </div>
 
           {/* Twin B (Prussian Blue) */}
@@ -380,9 +379,6 @@ export function TwinInterlockView({
                   </span>
                 </p>
               )}
-              <div className="font-mono-tab text-[10px]" style={{ color: "var(--text-muted)" }}>
-                {formatMultirangePreview(activeTwin.spans, 4)}
-              </div>
             </div>
           ) : (
             <div className="studio-card rounded-2xl p-5 space-y-3 text-xs">
@@ -450,7 +446,7 @@ export function TwinInterlockView({
           <div className="flex items-center gap-2">
             <Sparkles className="w-3.5 h-3.5" style={{ color: "var(--ink-a)" }} />
             <span className="folio-eyebrow">
-              {page.title} Anthology ({allPagePoems.length} Poems — Starter Poems Partitioned to Pair Disjointly)
+              {page.title} Anthology ({allPagePoems.length} Poems — Curated Starter Poems &amp; Visitor Works)
             </span>
           </div>
         </div>

@@ -12,8 +12,8 @@
 
 **UNDERTEXT** starts from a classic pre-1928 public-domain book page (*Frankenstein*, *Moby-Dick*, *Pride and Prejudice*, *Leaves of Grass*, *Songs of Experience*) and lets anyone carve a blackout poem in 15 seconds—then adds **two things single-player erasure makers don't offer**:
 
-1. **Negative-Space Twins (`0` Shared Words):** Every poem leaves behind unchosen words. UNDERTEXT asks **PostgreSQL 17 (`int4multirange` + `btree_gist`)** for a second poem carved *strictly inside the exact words you blacked out*—then dissolves the black ink to reveal both poems interlocked on one page (**Vermilion** vs. **Prussian Blue**). You can also click **Carve Its Negative Space** on any poem to lock its words in ink and write a mathematically disjoint reply.
-2. **Blind Duets (RLS-Sealed Mutual Reveal):** Send a 1-click invite link (`?duet=<slug>`) so two poets carve the same page strictly blind. **PostgREST Row-Level Security** physically withholds each poet's submission (`0 rows` even in browser DevTools) until both commit—when **PostgreSQL 17 `MERGE`** unveils both poems simultaneously.
+1. **Negative-Space Twins (`0` Shared Words):** Every poem leaves behind unchosen words. I haven't seen another blackout tool do this: UNDERTEXT asks **PostgreSQL 17 (`int4multirange` + `btree_gist`)** for a second poem carved *strictly inside the exact words you left out*—then dissolves the ink to reveal both poems interlocked on one page (**Vermilion** vs. **Prussian Blue**). You can also click **Carve Its Negative Space** on any poem to hold back its words and write a mathematically disjoint reply.
+2. **Blind Duets (Mutual Reveal):** Send a 1-click invite link (`?duet=<slug>`) so two poets carve the same page strictly blind. **PostgREST Row-Level Security** physically withholds each poet's submission (`0 rows` even in browser DevTools) until both commit—when **PostgreSQL 17 `MERGE`** unveils both poems simultaneously. Every visitor clicking **New Demo Room** gets their own isolated sealed room via `rpc_start_judge_demo_duet()`.
 
 ---
 
@@ -21,9 +21,9 @@
 
 | Pillar | What You Do | Load-Bearing AWS Amplify Gen 3 / PG17 Mechanic |
 |---|---|---|
-| **`01 Carve`** | Tap or drag India Ink, Charcoal Wash, or Gold-Leaf strokes across 5 public-domain folios; export clean PNG cards or copy `?poem=<slug>` share links. | Canonical half-open `int4multirange` spans (`~40 bytes/poem`, zero S3) + `BEFORE INSERT` bounds & disjoint-reply trigger (`SQLSTATE 23514`). |
-| **`02 Negative-Space Twin`** | Watch the 2.8s Dual-Ink X-Ray Interlock bloom, switch `[Poem A / X-Ray / Twin B]`, inspect gold hinge words on Closest Counterparts, or click **Carve Its Negative Space**. | Composite `btree_gist` index `(page_id, spans)` accelerating positive containment `p.spans <@ (page_universe - target.spans)` + 6 honestly-badged partitioned `Starter Anthology` poems per page. |
-| **`03 Blind Duet`** | Create a real shareable `?duet=<slug>` invite or run the 1-click **Judge Split-Screen Demo** (Slot A sealed, Slot B open). | `duet_submissions` **Row-Level Security** (`0 rows` until revealed) + atomic **PG17 `MERGE ... RETURNING merge_action()`** reveal RPC (`rpc_commit_blind_duet`). |
+| **`01 Carve`** | Tap or drag legible drafting washes (India Ink, Charcoal, or Gold-Leaf) across 5 public-domain folios; toggle **Preview Ink** to see the finished blackout page, export clean PNG cards, or copy `?poem=<slug>` share links. | Canonical half-open `int4multirange` spans (`~40 bytes/poem`, zero S3) + `BEFORE INSERT` bounds & disjoint-reply trigger (`SQLSTATE 23514`). |
+| **`02 Negative-Space Twin`** | Watch the 2.8s Dual-Ink X-Ray Interlock bloom, switch `[Poem A / X-Ray / Twin B]`, inspect gold hinge words on Closest Counterparts, or click **Carve Its Negative Space**. | Composite `btree_gist` index `(page_id, spans)` accelerating positive containment `p.spans <@ (page_universe - target.spans)` + 6 honestly-badged, hand-crafted disjoint `Starter Anthology` poems per page. |
+| **`03 Blind Duet`** | Create a real shareable `?duet=<slug>` invite, launch an isolated **New Demo Room** (Slot A sealed, Slot B open), or click **View Revealed Example**. | `duet_submissions` **Row-Level Security** (`0 rows` until revealed) + `rpc_start_judge_demo_duet()` (fresh sealed room per visitor) + atomic **PG17 `MERGE ... RETURNING merge_action()`** reveal RPC (`rpc_commit_blind_duet`). |
 
 Open **`>_ Engine Proof`** in the bottom-right corner at any time to inspect live `/rest` packets, fire a real 1-word collision (`SQLSTATE 23514`), or re-query a sealed Blind Duet (`0 rows`).
 

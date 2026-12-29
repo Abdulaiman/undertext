@@ -192,11 +192,14 @@ export function AuthModal({
             <form onSubmit={handleSubmit} className="space-y-3">
               {mode === "signup" && (
                 <div>
-                  <label className="block text-xs font-semibold mb-1">
+                  <label htmlFor="auth-pen-name" className="block text-xs font-semibold mb-1">
                     Pen Name
                   </label>
                   <input
+                    id="auth-pen-name"
+                    name="name"
                     type="text"
+                    autoComplete="nickname"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -211,9 +214,12 @@ export function AuthModal({
               )}
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Email</label>
+                <label htmlFor="auth-email" className="block text-xs font-semibold mb-1">Email</label>
                 <input
+                  id="auth-email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -227,11 +233,14 @@ export function AuthModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">
+                <label htmlFor="auth-password" className="block text-xs font-semibold mb-1">
                   Password (min 10 characters)
                 </label>
                 <input
+                  id="auth-password"
+                  name="password"
                   type="password"
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
                   required
                   minLength={10}
                   value={password}

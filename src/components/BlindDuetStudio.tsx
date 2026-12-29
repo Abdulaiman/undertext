@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
+  Eye,
+  EyeOff,
   Link2,
   Lock,
   RotateCcw,
@@ -24,7 +26,7 @@ import {
   createBlindDuetAndSealSlotA,
   fetchBlindDuet,
   getOrCreatePoetToken,
-  resetLocalDemoDuet,
+  startFreshJudgeDemoDuet,
   type BlindDuetRecord,
   type DuetSubmissionRecord,
 } from "@/lib/undertext-client";
@@ -50,31 +52,61 @@ export function BlindDuetStudio({
   const [labelInput, setLabelInput] = useState("Guest Poet B");
   const [titleInput, setTitleInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [initializing, setInitializing] = useState(true);
+  const [previewBlackout, setPreviewBlackout] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [lastMergeAction, setLastMergeAction] = useState<string | null>(null);
 
   const loadDuet = async (slugOrId: string) => {
     setErrorMsg(null);
-    const res = await fetchBlindDuet(slugOrId);
-    setDuet(res.duet);
-    setSubs(res.visibleSubmissions);
-    setDraftKept([]);
-    setLastMergeAction(null);
+    setInitializing(true);
+    try {
+      const res = await fetchBlindDuet(slugOrId);
+      setDuet(res.duet);
+      setSubs(res.visibleSubmissions);
+      setDraftKept([]);
+      setPreviewBlackout(false);
+      setLastMergeAction(null);
+    } finally {
+      setInitializing(false);
+    }
+  };
+
+  const handleStartNewDemoRoom = async (pageId: string) => {
+    setErrorMsg(null);
+    setBusy(true);
+    setInitializing(true);
+    try {
+      const res = await startFreshJudgeDemoDuet(pageId);
+      setDuet(res.duet);
+      setSubs(res.visibleSubmissions);
+      setDraftKept([]);
+      setPreviewBlackout(false);
+      setLastMergeAction(null);
+    } finally {
+      setBusy(false);
+      setInitializing(false);
+    }
   };
 
   useEffect(() => {
     let cancelled = false;
-    const target = initialDuetSlug || "duet-demo-sealed";
     void (async () => {
-      const res = await fetchBlindDuet(target);
+      setInitializing(true);
+      const res = initialDuetSlug
+        ? await fetchBlindDuet(initialDuetSlug)
+        : await startFreshJudgeDemoDuet(page.id);
       if (cancelled) return;
       setDuet(res.duet);
       setSubs(res.visibleSubmissions);
+      setInitializing(false);
     })();
     return () => {
       cancelled = true;
     };
+    // Only re-run when deep-link slug changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDuetSlug]);
 
   const duetPage = useMemo(() => {
@@ -193,40 +225,56 @@ export function BlindDuetStudio({
   const isMySlotA = Boolean(subA && subA.author_token === getOrCreatePoetToken());
 
   return (
-    <section className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 animate-folio-enter">
+    <section className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 space-y-5 animate-folio-enter">
       {/* Header & Chamber Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4" style={{ color: "var(--ink-b)" }} />
             <span className="folio-eyebrow">
-              PostgreSQL 17 RLS · Atomic Mutual Reveal
+              Blind Duet · Mutual Reveal
             </span>
           </div>
           <h1 className="font-book text-2xl sm:text-3xl font-semibold mt-0.5">
-            {duet ? duet.title : "Start a Blind Duet"}
+            {initializing && !duet
+              ? "Preparing a Fresh Sealed Room..."
+              : duet
+                ? duet.title
+                : "Start a Blind Duet"}
           </h1>
           <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-            Neither poet can read the other’s poem—even in browser DevTools—until
-            both seal their half and PostgreSQL 17’s <code>MERGE</code> unlocks the room together.
+            Two poets carve the same page in secret. Neither poem leaves the
+            server until both of you seal your half and unlock together.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              resetLocalDemoDuet();
-              void loadDuet("duet-demo-sealed");
-            }}
-            className="px-3 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            disabled={busy}
+            onClick={() => void handleStartNewDemoRoom(page.id)}
+            className="px-3 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-subtle)",
             }}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Judge Split-Screen Demo</span>
+            <span>New Demo Room</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void loadDuet("duet-demo-revealed")}
+            className="px-3 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            style={{
+              backgroundColor: "var(--ink-b-bg)",
+              borderColor: "var(--ink-b-border)",
+              color: "var(--ink-b)",
+            }}
+          >
+            <Unlock className="w-3.5 h-3.5" />
+            <span>View Revealed Example</span>
           </button>
 
           <button
@@ -235,6 +283,7 @@ export function BlindDuetStudio({
               setDuet(null);
               setSubs([]);
               setDraftKept([]);
+              setPreviewBlackout(false);
               setLabelInput("Partner A");
               setTitleInput("");
             }}
@@ -244,27 +293,38 @@ export function BlindDuetStudio({
               color: "#fcfaf5",
             }}
           >
-            + New Invite Link
+            + Invite a Friend
           </button>
         </div>
       </div>
 
       {/* MODE A: CREATE A NEW REAL BLIND DUET (Seal Slot A -> Share ?duet=...) */}
-      {!duet && (
+      {!initializing && !duet && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 book-leaf rounded-2xl px-6 py-7 sm:px-10 sm:py-9 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: "var(--border-subtle)" }}>
               <span className="folio-eyebrow">
                 {page.folio_no} · {page.title} ({page.pub_year})
               </span>
-              <button
-                type="button"
-                onClick={handleQuickPickDraft}
-                className="text-xs font-medium underline cursor-pointer"
-                style={{ color: "var(--ink-b)" }}
-              >
-                Auto-pick 7 sample words
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPreviewBlackout((v) => !v)}
+                  className="text-xs font-medium flex items-center gap-1 cursor-pointer"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  {previewBlackout ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  <span>{previewBlackout ? "Edit Words" : "Preview Ink"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleQuickPickDraft}
+                  className="text-xs font-medium underline cursor-pointer"
+                  style={{ color: "var(--ink-b)" }}
+                >
+                  Auto-pick 7 sample words
+                </button>
+              </div>
             </div>
             <div className="font-book text-[1.15rem] sm:text-[1.3rem] leading-[1.9] max-w-[58ch] mx-auto" style={{ textAlign: "justify" }}>
               {page.words.map((word, idx) => {
@@ -274,10 +334,10 @@ export function BlindDuetStudio({
                     <span
                       role="button"
                       tabIndex={0}
-                      className={`word-token ${kept ? "word-kept" : "word-redacted-india"}`}
+                      className={`word-token ${kept ? "word-kept" : previewBlackout ? "word-redacted-india" : "word-draft-india"}`}
                       style={{
                         borderRadius: wordBrushRadius(page.id, idx),
-                        transform: kept ? "rotate(0deg)" : `rotate(${wordTiltDeg(page.id, idx)}deg)`,
+                        transform: kept || !previewBlackout ? "rotate(0deg)" : `rotate(${wordTiltDeg(page.id, idx)}deg)`,
                         cursor: "pointer",
                       }}
                       onClick={() => toggleDraftWord(idx)}
@@ -301,6 +361,8 @@ export function BlindDuetStudio({
             <div className="space-y-2.5 text-xs">
               <input
                 type="text"
+                id="duet-title-input"
+                aria-label="Duet Title"
                 value={titleInput}
                 onChange={(e) => setTitleInput(e.target.value)}
                 placeholder="Duet Title (e.g. Midnight Frankenstein)"
@@ -309,6 +371,8 @@ export function BlindDuetStudio({
               />
               <input
                 type="text"
+                id="duet-author-a"
+                aria-label="Your Pen Name"
                 value={labelInput}
                 onChange={(e) => setLabelInput(e.target.value)}
                 placeholder="Your Pen Name"
@@ -385,13 +449,13 @@ export function BlindDuetStudio({
                   style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-subtle)" }}
                 >
                   <ShieldCheck className="w-7 h-7 mx-auto" style={{ color: "var(--ink-a)" }} />
-                  <div className="font-mono-tab text-xs font-semibold">
-                    SEALED BY POSTGRES RLS
+                  <div className="text-xs font-semibold tracking-wide uppercase">
+                    Sealed Until You Finish
                   </div>
                   <p className="text-[11px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                    <strong>0 rows returned</strong> for Partner A’s submission over{" "}
-                    <code>GET /rest/duet_submissions</code>. Seal your words on the
-                    right to unlock both poems simultaneously.
+                    Partner A has sealed their poem. It is held privately on the
+                    server until you seal yours on the right — then both poems
+                    appear together.
                   </p>
                 </div>
                 <button
@@ -400,7 +464,7 @@ export function BlindDuetStudio({
                   className="w-full py-2 rounded-xl border text-xs font-medium cursor-pointer"
                   style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
                 >
-                  Verify 0 Rows in Engine Proof ↗
+                  Inspect Server Proof ↗
                 </button>
               </>
             )}
@@ -413,14 +477,25 @@ export function BlindDuetStudio({
                 <span className="folio-eyebrow">
                   Slot B · Carve Blind on {duetPage.title} ({duetPage.pub_year})
                 </span>
-                <button
-                  type="button"
-                  onClick={handleQuickPickDraft}
-                  className="text-xs font-medium underline cursor-pointer"
-                  style={{ color: "var(--ink-b)" }}
-                >
-                  Quick-pick 7 words
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewBlackout((v) => !v)}
+                    className="text-xs font-medium flex items-center gap-1 cursor-pointer"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {previewBlackout ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    <span>{previewBlackout ? "Edit Words" : "Preview Ink"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleQuickPickDraft}
+                    className="text-xs font-medium underline cursor-pointer"
+                    style={{ color: "var(--ink-b)" }}
+                  >
+                    Quick-pick 7 words
+                  </button>
+                </div>
               </div>
               <div className="font-book text-[1.15rem] sm:text-[1.28rem] leading-[1.9] max-w-[58ch] mx-auto" style={{ textAlign: "justify" }}>
                 {duetPage.words.map((word, idx) => {
@@ -430,10 +505,10 @@ export function BlindDuetStudio({
                       <span
                         role="button"
                         tabIndex={0}
-                        className={`word-token ${kept ? "word-kept" : "word-redacted-india"}`}
+                        className={`word-token ${kept ? "word-kept" : previewBlackout ? "word-redacted-india" : "word-draft-india"}`}
                         style={{
                           borderRadius: wordBrushRadius(duetPage.id, idx),
-                          transform: kept ? "rotate(0deg)" : `rotate(${wordTiltDeg(duetPage.id, idx)}deg)`,
+                          transform: kept || !previewBlackout ? "rotate(0deg)" : `rotate(${wordTiltDeg(duetPage.id, idx)}deg)`,
                           cursor: "pointer",
                         }}
                         onClick={() => toggleDraftWord(idx)}
@@ -456,6 +531,8 @@ export function BlindDuetStudio({
               <div className="flex items-center gap-2 text-xs">
                 <input
                   type="text"
+                  id="duet-author-b"
+                  aria-label="Your Name"
                   value={labelInput}
                   onChange={(e) => setLabelInput(e.target.value)}
                   placeholder="Your Name"
@@ -479,8 +556,8 @@ export function BlindDuetStudio({
                 <Unlock className="w-3.5 h-3.5" />
                 <span>
                   {busy
-                    ? "Running PG17 MERGE..."
-                    : "Seal Slot B & Trigger Atomic Reveal"}
+                    ? "Sealing & revealing..."
+                    : "Seal My Poem & Reveal Both"}
                 </span>
               </button>
             </div>
@@ -498,11 +575,11 @@ export function BlindDuetStudio({
             <div className="flex items-center gap-2.5 text-sm font-medium">
               <Unlock className="w-4 h-4" style={{ color: "var(--ink-b)" }} />
               <span>
-                <strong>Both Poems Unveiled Together</strong>
-                {lastMergeAction ? ` (PG17 MERGE ${lastMergeAction})` : ""} —{" "}
+                <strong>Both Poems Unveiled Together</strong> —{" "}
                 {duet.shared_word_count === 0
-                  ? "0 shared words! Two completely disjoint minds."
+                  ? "0 shared words! Two completely separate poems."
                   : `${duet.shared_word_count} shared hinge word${duet.shared_word_count === 1 ? "" : "s"} highlighted in gold.`}
+                {lastMergeAction ? " (Saved cleanly on the server.)" : ""}
               </span>
             </div>
             <button

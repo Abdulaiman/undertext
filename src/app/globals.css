@@ -38,12 +38,20 @@
   --hinge-bg: rgba(212, 162, 66, 0.24);
   --hinge-border: rgba(168, 118, 28, 0.55);
 
-  /* Redaction Inks */
+  /* Redaction Inks (finished blackout preview) */
   --redact-india: #1a1918;
-  --redact-india-text: rgba(248, 244, 236, 0.08);
+  --redact-india-text: rgba(248, 244, 236, 0.14);
   --redact-charcoal: #3c3732;
   --redact-gold-bg: linear-gradient(120deg, #b88e3d 0%, #e2c476 52%, #b08330 100%);
-  --redact-gold-text: rgba(27, 23, 19, 0.16);
+  --redact-gold-text: rgba(27, 23, 19, 0.22);
+
+  /* Legible Drafting Washes (default while carving — every word stays effortless to read) */
+  --draft-india-bg: rgba(26, 25, 24, 0.085);
+  --draft-india-text: rgba(43, 38, 33, 0.72);
+  --draft-charcoal-bg: rgba(60, 55, 50, 0.11);
+  --draft-charcoal-text: rgba(43, 38, 33, 0.72);
+  --draft-gold-bg: rgba(184, 142, 61, 0.18);
+  --draft-gold-text: rgba(66, 48, 16, 0.8);
 
   --grain-opacity: 0.036;
   --grain-blend: multiply;
@@ -88,10 +96,17 @@
   --hinge-border: rgba(240, 195, 109, 0.62);
 
   --redact-india: #0a0908;
-  --redact-india-text: rgba(245, 239, 230, 0.06);
+  --redact-india-text: rgba(245, 239, 230, 0.14);
   --redact-charcoal: #272320;
   --redact-gold-bg: linear-gradient(120deg, #8a6828 0%, #c9a455 52%, #7d5c20 100%);
-  --redact-gold-text: rgba(13, 12, 11, 0.26);
+  --redact-gold-text: rgba(13, 12, 11, 0.28);
+
+  --draft-india-bg: rgba(245, 239, 230, 0.075);
+  --draft-india-text: rgba(226, 217, 203, 0.66);
+  --draft-charcoal-bg: rgba(245, 239, 230, 0.1);
+  --draft-charcoal-text: rgba(226, 217, 203, 0.68);
+  --draft-gold-bg: rgba(201, 164, 85, 0.16);
+  --draft-gold-text: rgba(242, 216, 152, 0.78);
 
   --grain-opacity: 0.04;
   --grain-blend: screen;
@@ -188,11 +203,48 @@ body::before {
   -webkit-user-select: none;
 }
 
+/* Legible Drafting Washes (default while carving) */
+.word-draft-india {
+  background-color: var(--draft-india-bg);
+  color: var(--draft-india-text);
+  box-shadow: inset 0 0 0 1px rgba(43, 38, 33, 0.05);
+}
+
+.word-draft-charcoal {
+  background-color: var(--draft-charcoal-bg);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(90, 80, 68, 0.06) 0px,
+    rgba(90, 80, 68, 0.06) 2px,
+    transparent 2px,
+    transparent 5px
+  );
+  color: var(--draft-charcoal-text);
+}
+
+.word-draft-gold {
+  background-color: var(--draft-gold-bg);
+  color: var(--draft-gold-text);
+  box-shadow: inset 0 0 0 1px rgba(184, 142, 61, 0.24);
+}
+
+.word-draft-india:hover,
+.word-draft-charcoal:hover,
+.word-draft-gold:hover {
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--ink-a-border);
+}
+
 .word-redacted-india {
   background-color: var(--redact-india);
   color: var(--redact-india-text);
   box-shadow: 0 0 1.5px rgba(26, 25, 24, 0.45);
-  opacity: 0.94;
+  opacity: 0.96;
+}
+
+.word-redacted-india:hover,
+.word-redacted-charcoal:hover {
+  color: rgba(248, 244, 236, 0.85);
 }
 
 .word-redacted-charcoal {
@@ -204,22 +256,27 @@ body::before {
     transparent 2px,
     transparent 5px
   );
-  color: rgba(248, 244, 236, 0.14);
-  opacity: 0.92;
+  color: rgba(248, 244, 236, 0.2);
+  opacity: 0.95;
 }
 
 .word-redacted-gold {
   background: var(--redact-gold-bg);
   color: var(--redact-gold-text);
-  opacity: 0.93;
+  opacity: 0.95;
   box-shadow: 0 0 2px rgba(184, 142, 61, 0.4);
 }
 
+.word-redacted-gold:hover {
+  color: rgba(27, 23, 19, 0.86);
+}
+
 .word-kept {
-  background-color: transparent;
+  background-color: var(--ink-a-bg);
   color: var(--text-kept);
   text-shadow: var(--kept-halo);
-  font-weight: 500;
+  box-shadow: inset 0 -1.5px 0 var(--ink-a);
+  font-weight: 600;
 }
 
 .word-locked-parent {

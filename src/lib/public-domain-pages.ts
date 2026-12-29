@@ -109,57 +109,31 @@ export const BOOK_PAGES: BookPageSeed[] = RAW_PAGES.map((p) => {
   };
 });
 
-/** Helper to locate exact sequential word indices inside a page safely at load time. */
-function pickPhrases(pageId: string, targets: Array<{ word: string; occ?: number }>): number[] {
-  const page = BOOK_PAGES.find((p) => p.id === pageId);
-  if (!page) return [];
-  const norm = (s: string) =>
-    s.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "");
-  const out: number[] = [];
-  for (const t of targets) {
-    const wanted = norm(t.word);
-    const wantedOcc = t.occ ?? 0;
-    let seen = 0;
-    for (let i = 0; i < page.words.length; i++) {
-      if (norm(page.words[i]) === wanted) {
-        if (seen === wantedOcc) {
-          out.push(i);
-          break;
-        }
-        seen++;
-      }
-    }
-  }
-  return out.sort((a, b) => a - b);
-}
-
 interface RawStarterSpec {
   id: string;
   slug: string;
   page_id: string;
   title_hint: string;
   ink_style: InkStyle;
-  words: Array<{ word: string; occ?: number }>;
+  kept_indices: number[];
 }
 
 /**
- * 30 Partitioned Starter Poems (6 mutually disjoint poems per page).
+ * 30 Hand-Crafted, Pairwise-Disjoint Starter Poems (6 per folio).
  * Honestly badged in UI as "Starter Anthology" (curated by the creator to seed negative space).
- * Partitioning striking words across 6 disjoint pools pushes exact 0-overlap twin rate to ~94-99%.
+ * Every poem keeps natural connector words so it reads like real, grammatical blackout poetry
+ * while sharing zero word positions with the other 5 starters on its page.
  */
 const RAW_STARTERS: RawStarterSpec[] = [
-  // === FOLIO 01: Frankenstein (1818) — 6 pairwise-disjoint starters ===
+  // === FOLIO 01: Frankenstein (1818) — 6 pairwise-disjoint poetic starters ===
   {
     id: "starter-frank-1",
     slug: "frank-spark-of-being",
     page_id: "frankenstein-1818",
     title_hint: "Spark of Being",
     ink_style: "india-ink",
-    words: [
-      { word: "dreary" }, { word: "night" }, { word: "November" },
-      { word: "beheld" }, { word: "spark" }, { word: "being" },
-      { word: "lifeless" }, { word: "feet" },
-    ],
+    // "on a dreary night / I beheld / a spark of being / at my feet."
+    kept_indices: [2, 3, 4, 5, 9, 10, 36, 37, 38, 39, 46, 47, 48],
   },
   {
     id: "starter-frank-2",
@@ -167,11 +141,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "frankenstein-1818",
     title_hint: "Rain Against the Panes",
     ink_style: "charcoal",
-    words: [
-      { word: "anxiety" }, { word: "agony" }, { word: "morning" },
-      { word: "rain" }, { word: "pattered" }, { word: "dismally" },
-      { word: "panes" }, { word: "candle" }, { word: "burnt" },
-    ],
+    // "in the morning; / the rain pattered / against the panes, / my candle was nearly burnt out,"
+    kept_indices: [53, 54, 55, 56, 57, 58, 60, 61, 62, 64, 65, 66, 67, 68, 69],
   },
   {
     id: "starter-frank-3",
@@ -179,11 +150,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "frankenstein-1818",
     title_hint: "Glimmer & Breath",
     ink_style: "india-ink",
-    words: [
-      { word: "glimmer" }, { word: "half-extinguished" }, { word: "light" },
-      { word: "saw" }, { word: "yellow", occ: 0 }, { word: "eye" },
-      { word: "breathed" }, { word: "hard" }, { word: "convulsive" },
-    ],
+    // "by the glimmer of / half-extinguished light, / I saw the yellow eye / of the creature open;"
+    kept_indices: [71, 72, 73, 74, 76, 77, 78, 79, 80, 82, 83, 84, 85, 86, 87],
   },
   {
     id: "starter-frank-4",
@@ -191,49 +159,37 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "frankenstein-1818",
     title_hint: "Catastrophe of Care",
     ink_style: "gold-leaf",
-    words: [
-      { word: "motion" }, { word: "agitated" }, { word: "describe" },
-      { word: "emotions" }, { word: "catastrophe" }, { word: "infinite" },
-      { word: "pains" }, { word: "care" }, { word: "form" },
-    ],
+    // "How can I describe / my emotions / with infinite pains / I had endeavoured to form?"
+    kept_indices: [98, 99, 100, 101, 102, 103, 113, 115, 116, 119, 120, 121, 122, 123],
   },
   {
     id: "starter-frank-5",
     slug: "frank-lustrous-black",
     page_id: "frankenstein-1818",
-    title_hint: "Lustrous Contrast",
+    title_hint: "Beneath the Skin",
     ink_style: "charcoal",
-    words: [
-      { word: "features" }, { word: "beautiful", occ: 0 }, { word: "skin" },
-      { word: "muscles" }, { word: "arteries" }, { word: "hair" },
-      { word: "lustrous" }, { word: "black" }, { word: "flowing" },
-    ],
+    // "His limbs were / beautiful. / His yellow skin scarcely covered / muscles and arteries beneath;"
+    kept_indices: [124, 125, 126, 136, 140, 141, 142, 143, 144, 148, 149, 150, 151],
   },
   {
     id: "starter-frank-6",
     slug: "frank-watery-eyes",
     page_id: "frankenstein-1818",
-    title_hint: "Pearly Whiteness",
+    title_hint: "A Horrid Contrast",
     ink_style: "india-ink",
-    words: [
-      { word: "teeth" }, { word: "pearly" }, { word: "whiteness" },
-      { word: "luxuriances" }, { word: "horrid" }, { word: "contrast" },
-      { word: "watery" }, { word: "eyes" },
-    ],
+    // "his hair was / lustrous black, and flowing; / a horrid contrast / with his watery eyes."
+    kept_indices: [152, 153, 154, 157, 158, 159, 160, 172, 174, 175, 176, 177, 178, 179],
   },
 
-  // === FOLIO 02: Moby-Dick (1851) — 6 pairwise-disjoint starters ===
+  // === FOLIO 02: Moby-Dick (1851) — 6 pairwise-disjoint poetic starters ===
   {
     id: "starter-moby-1",
     slug: "moby-watery-world",
     page_id: "moby-dick-1851",
     title_hint: "Watery Part of the World",
     ink_style: "india-ink",
-    words: [
-      { word: "Ishmael" }, { word: "money" }, { word: "purse" },
-      { word: "shore" }, { word: "sail" }, { word: "watery" },
-      { word: "world" },
-    ],
+    // "having little money / I thought I would sail / the watery world."
+    kept_indices: [11, 12, 15, 27, 28, 29, 30, 31, 37, 38, 42],
   },
   {
     id: "starter-moby-2",
@@ -241,11 +197,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "moby-dick-1851",
     title_hint: "November in My Soul",
     ink_style: "charcoal",
-    words: [
-      { word: "driving" }, { word: "spleen" }, { word: "growing" },
-      { word: "grim" }, { word: "mouth" }, { word: "damp" },
-      { word: "drizzly" }, { word: "November" }, { word: "soul" },
-    ],
+    // "Whenever I find myself growing grim / whenever it is a damp, drizzly November in my soul;"
+    kept_indices: [58, 59, 60, 61, 62, 63, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76],
   },
   {
     id: "starter-moby-3",
@@ -253,11 +206,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "moby-dick-1851",
     title_hint: "Before Coffin Warehouses",
     ink_style: "india-ink",
-    words: [
-      { word: "involuntarily" }, { word: "pausing" }, { word: "coffin" },
-      { word: "warehouses" }, { word: "rear" }, { word: "funeral" },
-      { word: "meet" },
-    ],
+    // "whenever I find myself involuntarily pausing before coffin warehouses, / every funeral I meet;"
+    kept_indices: [77, 78, 79, 80, 81, 82, 83, 84, 85, 92, 93, 94, 95],
   },
   {
     id: "starter-moby-4",
@@ -265,11 +215,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "moby-dick-1851",
     title_hint: "Strong Moral Principle",
     ink_style: "gold-leaf",
-    words: [
-      { word: "hypos" }, { word: "upper" }, { word: "hand" },
-      { word: "requires" }, { word: "strong" }, { word: "moral" },
-      { word: "principle" }, { word: "prevent" },
-    ],
+    // "it requires a strong moral principle to prevent me / stepping into the street,"
+    kept_indices: [109, 110, 111, 112, 113, 114, 115, 116, 117, 120, 121, 122, 123],
   },
   {
     id: "starter-moby-5",
@@ -277,11 +224,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "moby-dick-1851",
     title_hint: "High Time for Sea",
     ink_style: "charcoal",
-    words: [
-      { word: "deliberately" }, { word: "stepping" }, { word: "street" },
-      { word: "knocking" }, { word: "hats" }, { word: "high" },
-      { word: "time" }, { word: "sea" },
-    ],
+    // "then I account it high time to get to sea as soon as I can."
+    kept_indices: [130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144],
   },
   {
     id: "starter-moby-6",
@@ -289,25 +233,19 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "moby-dick-1851",
     title_hint: "Quietly Take to the Ship",
     ink_style: "india-ink",
-    words: [
-      { word: "substitute" }, { word: "pistol" }, { word: "ball" },
-      { word: "philosophical" }, { word: "flourish" }, { word: "sword" },
-      { word: "quietly" }, { word: "ship" },
-    ],
+    // "This is my substitute for pistol and ball. / I quietly take to the ship."
+    kept_indices: [145, 146, 147, 148, 149, 150, 151, 152, 163, 164, 165, 166, 167, 168],
   },
 
-  // === FOLIO 03: Pride and Prejudice (1813) — 6 pairwise-disjoint starters ===
+  // === FOLIO 03: Pride and Prejudice (1813) — 6 pairwise-disjoint poetic starters ===
   {
     id: "starter-pride-1",
     slug: "pride-single-fortune",
     page_id: "pride-prejudice-1813",
     title_hint: "Universal Truth",
     ink_style: "india-ink",
-    words: [
-      { word: "truth", occ: 0 }, { word: "universally" }, { word: "acknowledged" },
-      { word: "single" }, { word: "possession" }, { word: "good" },
-      { word: "fortune", occ: 0 }, { word: "wife", occ: 0 },
-    ],
+    // "It is a truth universally acknowledged, / a single man / must be in want of a wife."
+    kept_indices: [0, 1, 2, 3, 4, 5, 7, 8, 9, 16, 17, 18, 19, 20, 21, 22],
   },
   {
     id: "starter-pride-2",
@@ -315,11 +253,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "pride-prejudice-1813",
     title_hint: "Feelings First Entering",
     ink_style: "charcoal",
-    words: [
-      { word: "little" }, { word: "known" }, { word: "feelings" },
-      { word: "views" }, { word: "entering" }, { word: "neighbourhood" },
-      { word: "fixed" }, { word: "minds" },
-    ],
+    // "However little known the feelings of such a man on his first entering a neighbourhood,"
+    kept_indices: [23, 24, 25, 26, 27, 30, 31, 32, 33, 36, 37, 38, 39, 40, 41],
   },
   {
     id: "starter-pride-3",
@@ -327,10 +262,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "pride-prejudice-1813",
     title_hint: "Surrounding Families",
     ink_style: "gold-leaf",
-    words: [
-      { word: "surrounding" }, { word: "families" }, { word: "considered" },
-      { word: "rightful" }, { word: "property" }, { word: "daughters" },
-    ],
+    // "this truth is so well fixed in the minds of the surrounding families,"
+    kept_indices: [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54],
   },
   {
     id: "starter-pride-4",
@@ -338,23 +271,17 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "pride-prejudice-1813",
     title_hint: "Park at Last",
     ink_style: "india-ink",
-    words: [
-      { word: "dear", occ: 0 }, { word: "lady" }, { word: "day" },
-      { word: "heard" }, { word: "Netherfield", occ: 0 }, { word: "Park" },
-      { word: "last" }, { word: "replied" },
-    ],
+    // "My dear lady / have you heard that Netherfield Park is let at last?"
+    kept_indices: [70, 71, 76, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90],
   },
   {
     id: "starter-pride-5",
     slug: "pride-no-answer",
     page_id: "pride-prejudice-1813",
-    title_hint: "Made No Answer",
+    title_hint: "No Objection",
     ink_style: "charcoal",
-    words: [
-      { word: "returned" }, { word: "told" }, { word: "made" },
-      { word: "answer" }, { word: "cried" }, { word: "impatiently" },
-      { word: "objection" }, { word: "hearing" },
-    ],
+    // "Do you not want to know / You want to tell me, / I have no objection"
+    kept_indices: [122, 123, 124, 125, 126, 127, 136, 137, 138, 139, 140, 142, 143, 144, 145],
   },
   {
     id: "starter-pride-6",
@@ -362,25 +289,19 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "pride-prejudice-1813",
     title_hint: "North of England",
     ink_style: "india-ink",
-    words: [
-      { word: "invitation" }, { word: "enough" }, { word: "young" },
-      { word: "large" }, { word: "fortune", occ: 1 }, { word: "north" },
-      { word: "England" },
-    ],
+    // "This was invitation enough. / a young man of large fortune from the north of England."
+    kept_indices: [149, 150, 151, 152, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177],
   },
 
-  // === FOLIO 04: Leaves of Grass (1855) — 6 pairwise-disjoint starters ===
+  // === FOLIO 04: Leaves of Grass (1855) — 6 pairwise-disjoint poetic starters ===
   {
     id: "starter-whitman-1",
     slug: "whitman-atom-belongs",
     page_id: "leaves-of-grass-1855",
     title_hint: "Every Atom Belongs",
     ink_style: "gold-leaf",
-    words: [
-      { word: "celebrate" }, { word: "sing" }, { word: "assume", occ: 0 },
-      { word: "atom", occ: 0 }, { word: "belonging" }, { word: "good", occ: 0 },
-      { word: "belongs" },
-    ],
+    // "I celebrate myself, and sing myself, / every atom belonging to me / belongs to you."
+    kept_indices: [0, 1, 2, 3, 4, 5, 14, 15, 16, 17, 18, 21, 22, 23],
   },
   {
     id: "starter-whitman-2",
@@ -388,11 +309,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "leaves-of-grass-1855",
     title_hint: "Spear of Summer Grass",
     ink_style: "india-ink",
-    words: [
-      { word: "invite" }, { word: "soul" }, { word: "lean" },
-      { word: "ease" }, { word: "observing" }, { word: "spear" },
-      { word: "summer" }, { word: "grass", occ: 0 },
-    ],
+    // "I loafe and invite my soul, / observing a spear of summer grass."
+    kept_indices: [24, 25, 26, 27, 28, 29, 37, 38, 39, 40, 41, 42],
   },
   {
     id: "starter-whitman-3",
@@ -400,11 +318,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "leaves-of-grass-1855",
     title_hint: "This Soil, This Air",
     ink_style: "charcoal",
-    words: [
-      { word: "tongue" }, { word: "blood" }, { word: "formed" },
-      { word: "soil" }, { word: "air" }, { word: "born", occ: 0 },
-      { word: "parents", occ: 0 },
-    ],
+    // "My tongue, / my blood, formed from this soil, this air, born here"
+    kept_indices: [43, 44, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57],
   },
   {
     id: "starter-whitman-4",
@@ -412,11 +327,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "leaves-of-grass-1855",
     title_hint: "Hoping to Cease Not",
     ink_style: "india-ink",
-    words: [
-      { word: "perfect" }, { word: "health" }, { word: "begin" },
-      { word: "hoping" }, { word: "cease" }, { word: "death" },
-      { word: "forgotten" },
-    ],
+    // "I, / in perfect health begin, hoping to cease not till death."
+    kept_indices: [71, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85],
   },
   {
     id: "starter-whitman-5",
@@ -424,11 +336,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "leaves-of-grass-1855",
     title_hint: "Original Energy",
     ink_style: "gold-leaf",
-    words: [
-      { word: "creeds" }, { word: "harbor" }, { word: "speak" },
-      { word: "hazard" }, { word: "Nature" }, { word: "original" },
-      { word: "energy" },
-    ],
+    // "never forgotten, / I permit to speak / Nature without check with original energy."
+    kept_indices: [101, 102, 109, 110, 111, 112, 116, 117, 118, 119, 120, 121],
   },
   {
     id: "starter-whitman-6",
@@ -436,25 +345,19 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "leaves-of-grass-1855",
     title_hint: "Flag of Hopeful Green",
     ink_style: "charcoal",
-    words: [
-      { word: "child", occ: 0 }, { word: "fetching" }, { word: "full" },
-      { word: "hands" }, { word: "flag" }, { word: "disposition" },
-      { word: "hopeful" }, { word: "green" }, { word: "woven" },
-    ],
+    // "A child said What is the grass? / I guess it must be the flag / out of hopeful green stuff woven."
+    kept_indices: [122, 123, 124, 125, 126, 127, 128, 153, 154, 155, 156, 157, 158, 159, 163, 164, 165, 166, 167, 168],
   },
 
-  // === FOLIO 05: Songs of Experience (1794) — 6 pairwise-disjoint starters ===
+  // === FOLIO 05: Songs of Experience (1794) — 6 pairwise-disjoint poetic starters ===
   {
     id: "starter-blake-1",
     slug: "blake-forests-night",
     page_id: "songs-of-experience-1794",
     title_hint: "Forests of the Night",
     ink_style: "india-ink",
-    words: [
-      { word: "Tyger", occ: 0 }, { word: "burning" }, { word: "bright" },
-      { word: "forests" }, { word: "night", occ: 0 }, { word: "immortal" },
-      { word: "fearful" }, { word: "symmetry" },
-    ],
+    // "Tyger / burning bright, in the forests of the night; / what immortal hand / could frame thy fearful symmetry?"
+    kept_indices: [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19],
   },
   {
     id: "starter-blake-2",
@@ -462,23 +365,17 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "songs-of-experience-1794",
     title_hint: "Fire of Thine Eyes",
     ink_style: "gold-leaf",
-    words: [
-      { word: "distant" }, { word: "deeps" }, { word: "skies" },
-      { word: "burnt" }, { word: "fire", occ: 0 }, { word: "eyes" },
-      { word: "wings" }, { word: "aspire" },
-    ],
+    // "In what distant deeps or skies, burnt the fire of thine eyes?"
+    kept_indices: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
   },
   {
     id: "starter-blake-3",
     slug: "blake-sinews-heart",
     page_id: "songs-of-experience-1794",
-    title_hint: "Twist the Sinews",
+    title_hint: "Sinews of Thy Heart",
     ink_style: "charcoal",
-    words: [
-      { word: "shoulder" }, { word: "art" }, { word: "twist" },
-      { word: "sinews" }, { word: "heart", occ: 0 }, { word: "began" },
-      { word: "beat" },
-    ],
+    // "what / art, could twist the sinews of thy heart? / when thy heart began to beat,"
+    kept_indices: [46, 50, 51, 52, 53, 54, 55, 56, 57, 59, 60, 61, 62, 63, 64],
   },
   {
     id: "starter-blake-4",
@@ -486,11 +383,8 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "songs-of-experience-1794",
     title_hint: "Hammer & Furnace",
     ink_style: "india-ink",
-    words: [
-      { word: "hammer" }, { word: "chain" }, { word: "furnace" },
-      { word: "brain" }, { word: "anvil" }, { word: "deadly" },
-      { word: "terrors" }, { word: "clasp" },
-    ],
+    // "What / hammer? / in what furnace was thy brain? / dare its deadly terrors clasp!"
+    kept_indices: [72, 74, 78, 79, 80, 81, 82, 83, 90, 91, 92, 93, 94],
   },
   {
     id: "starter-blake-5",
@@ -498,29 +392,23 @@ const RAW_STARTERS: RawStarterSpec[] = [
     page_id: "songs-of-experience-1794",
     title_hint: "Stars Threw Spears",
     ink_style: "gold-leaf",
-    words: [
-      { word: "stars" }, { word: "threw" }, { word: "spears" },
-      { word: "watered" }, { word: "heaven" }, { word: "tears" },
-      { word: "smile" }, { word: "Lamb" },
-    ],
+    // "When the stars threw down their spears and watered heaven with their tears:"
+    kept_indices: [95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107],
   },
   {
     id: "starter-blake-6",
     slug: "blake-crimson-rose",
     page_id: "songs-of-experience-1794",
-    title_hint: "Bed of Crimson Joy",
+    title_hint: "Dark Secret Love",
     ink_style: "charcoal",
-    words: [
-      { word: "Rose" }, { word: "sick" }, { word: "invisible" },
-      { word: "worm" }, { word: "howling" }, { word: "storm" },
-      { word: "crimson" }, { word: "joy" }, { word: "secret" },
-    ],
+    // "O Rose thou art sick. The invisible worm, / has found out thy bed / his dark secret love does thy life destroy."
+    kept_indices: [123, 124, 125, 126, 127, 128, 129, 130, 140, 141, 142, 143, 144, 149, 150, 151, 152, 153, 154, 155, 156],
   },
 ];
 
 export const STARTER_POEMS: StarterPoemSeed[] = RAW_STARTERS.map((s) => {
   const page = BOOK_PAGES.find((p) => p.id === s.page_id)!;
-  const kept = pickPhrases(s.page_id, s.words);
+  const kept = [...s.kept_indices].sort((a, b) => a - b);
   return {
     id: s.id,
     slug: s.slug,
