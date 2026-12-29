@@ -1,0 +1,293 @@
+@import "tailwindcss";
+
+:root {
+  --ease-ink: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root,
+[data-theme="light"] {
+  /* Archival Paper — Sunlit Museum Book-Arts Desk */
+  --bg-desk: #ede7dc;
+  --bg-leaf: #f8f4ec;
+  --bg-leaf-shadow: inset 18px 0 28px -22px rgba(42, 32, 20, 0.16);
+  --bg-surface: #fcfaf5;
+  --bg-subtle: #e7dfd1;
+  --bg-glass: rgba(248, 244, 236, 0.88);
+  --bg-code: #f1ebdf;
+
+  --border-subtle: rgba(68, 56, 42, 0.14);
+  --border-strong: rgba(68, 56, 42, 0.28);
+
+  --text-primary: #1b1713;
+  --text-prose: #2b2621;
+  --text-secondary: #5a5044;
+  --text-muted: #827668;
+  --text-kept: #14110e;
+  --kept-halo: 0 0 10px rgba(248, 244, 236, 0.96);
+
+  /* Dual-Ink X-Ray Palette (Colorblind-safe Vermilion + Prussian Blue) */
+  --ink-a: #c83e2b;
+  --ink-a-bg: rgba(200, 62, 43, 0.13);
+  --ink-a-border: rgba(200, 62, 43, 0.45);
+  --ink-b: #1d4e7a;
+  --ink-b-bg: rgba(29, 78, 122, 0.13);
+  --ink-b-border: rgba(29, 78, 122, 0.48);
+
+  /* Shared Hinge Word Highlight */
+  --hinge-fg: #8c5c12;
+  --hinge-bg: rgba(212, 162, 66, 0.24);
+  --hinge-border: rgba(168, 118, 28, 0.55);
+
+  /* Redaction Inks */
+  --redact-india: #1a1918;
+  --redact-india-text: rgba(248, 244, 236, 0.08);
+  --redact-charcoal: #3c3732;
+  --redact-gold-bg: linear-gradient(120deg, #b88e3d 0%, #e2c476 52%, #b08330 100%);
+  --redact-gold-text: rgba(27, 23, 19, 0.16);
+
+  --grain-opacity: 0.036;
+  --grain-blend: multiply;
+
+  --shadow-leaf:
+    0 1px 2px rgba(32, 24, 16, 0.06),
+    0 16px 40px -18px rgba(32, 24, 16, 0.18);
+  --shadow-card:
+    0 1px 2px rgba(32, 24, 16, 0.04),
+    0 8px 24px -12px rgba(32, 24, 16, 0.1);
+}
+
+[data-theme="dark"] {
+  /* Ink-Room — 50-ft AWS Keynote Darkroom */
+  --bg-desk: #0d0c0b;
+  --bg-leaf: #171513;
+  --bg-leaf-shadow: inset 18px 0 32px -22px rgba(0, 0, 0, 0.72);
+  --bg-surface: #1e1b18;
+  --bg-subtle: #12100e;
+  --bg-glass: rgba(20, 18, 15, 0.88);
+  --bg-code: #0e0d0b;
+
+  --border-subtle: rgba(245, 239, 230, 0.1);
+  --border-strong: rgba(245, 239, 230, 0.22);
+
+  --text-primary: #f5efe6;
+  --text-prose: #b9b0a2;
+  --text-secondary: #a89d8e;
+  --text-muted: #766c60;
+  --text-kept: #f5efe6;
+  --kept-halo: 0 0 12px rgba(245, 239, 230, 0.25);
+
+  --ink-a: #ef6351;
+  --ink-a-bg: rgba(239, 99, 81, 0.18);
+  --ink-a-border: rgba(239, 99, 81, 0.62);
+  --ink-b: #5ba4e6;
+  --ink-b-bg: rgba(91, 164, 230, 0.18);
+  --ink-b-border: rgba(91, 164, 230, 0.62);
+
+  --hinge-fg: #f0c36d;
+  --hinge-bg: rgba(240, 195, 109, 0.2);
+  --hinge-border: rgba(240, 195, 109, 0.62);
+
+  --redact-india: #0a0908;
+  --redact-india-text: rgba(245, 239, 230, 0.06);
+  --redact-charcoal: #272320;
+  --redact-gold-bg: linear-gradient(120deg, #8a6828 0%, #c9a455 52%, #7d5c20 100%);
+  --redact-gold-text: rgba(13, 12, 11, 0.26);
+
+  --grain-opacity: 0.04;
+  --grain-blend: screen;
+
+  --shadow-leaf:
+    0 2px 6px rgba(0, 0, 0, 0.5),
+    0 22px 54px -18px rgba(0, 0, 0, 0.8);
+  --shadow-card:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 12px 30px -14px rgba(0, 0, 0, 0.65);
+}
+
+@theme inline {
+  --color-background: var(--bg-desk);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-dm-sans);
+  --font-serif: var(--font-newsreader);
+  --font-mono: var(--font-jetbrains);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--bg-desk);
+  color: var(--text-primary);
+  font-family: var(--font-dm-sans), system-ui, -apple-system, sans-serif;
+  transition: background-color 260ms var(--ease-ink), color 260ms var(--ease-ink);
+}
+
+/* Tactile Cotton-Rag Paper Grain Overlay (0 KB network cost) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 170px 170px;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 460ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.font-book {
+  font-family: var(--font-newsreader), Georgia, serif;
+  font-feature-settings: "liga" 1, "kern" 1, "onum" 0;
+}
+
+.font-mono-tab {
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-leaf {
+  background-color: var(--bg-leaf);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--bg-leaf-shadow), var(--shadow-leaf);
+}
+
+.studio-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.folio-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Tactile Word Redaction Finishes */
+.word-token {
+  display: inline-block;
+  padding: 1px 4px;
+  margin: 0 1px;
+  line-height: 1.5;
+  transition:
+    background-color 320ms var(--ease-ink),
+    color 320ms var(--ease-ink),
+    opacity 380ms var(--ease-ink),
+    transform 180ms var(--ease-ink),
+    box-shadow 260ms var(--ease-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.word-redacted-india {
+  background-color: var(--redact-india);
+  color: var(--redact-india-text);
+  box-shadow: 0 0 1.5px rgba(26, 25, 24, 0.45);
+  opacity: 0.94;
+}
+
+.word-redacted-charcoal {
+  background-color: var(--redact-charcoal);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.04) 0px,
+    rgba(255, 255, 255, 0.04) 2px,
+    transparent 2px,
+    transparent 5px
+  );
+  color: rgba(248, 244, 236, 0.14);
+  opacity: 0.92;
+}
+
+.word-redacted-gold {
+  background: var(--redact-gold-bg);
+  color: var(--redact-gold-text);
+  opacity: 0.93;
+  box-shadow: 0 0 2px rgba(184, 142, 61, 0.4);
+}
+
+.word-kept {
+  background-color: transparent;
+  color: var(--text-kept);
+  text-shadow: var(--kept-halo);
+  font-weight: 500;
+}
+
+.word-locked-parent {
+  background-color: var(--ink-a-bg);
+  color: var(--ink-a);
+  border-bottom: 1.5px solid var(--ink-a-border);
+  opacity: 0.85;
+  cursor: not-allowed !important;
+}
+
+/* Dual-Ink X-Ray Interlock Highlights */
+.word-xray-ghost {
+  background-color: transparent;
+  color: var(--text-prose);
+  opacity: 0.22;
+}
+
+.word-xray-a {
+  background-color: var(--ink-a-bg);
+  color: var(--ink-a);
+  border-bottom: 2px solid var(--ink-a);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.word-xray-b {
+  background-color: var(--ink-b-bg);
+  color: var(--ink-b);
+  outline: 1.5px dashed var(--ink-b-border);
+  outline-offset: -1px;
+  font-weight: 600;
+  opacity: 1;
+}
+
+.word-xray-hinge {
+  background-color: var(--hinge-bg);
+  color: var(--hinge-fg);
+  border-bottom: 2px solid var(--hinge-border);
+  font-weight: 600;
+  opacity: 1;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-folio-enter {
+  animation: fadeSlideUp 320ms var(--ease-ink) both;
+}
+
+@keyframes stampReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-stamp-reveal {
+  animation: stampReveal 420ms var(--ease-ink) both;
+}
