@@ -1,16 +1,26 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Check,
   Eye,
   EyeOff,
   Link2,
   Lock,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Unlock,
   Users,
+  X,
 } from "lucide-react";
 import {
   extractPoemText,
@@ -29,7 +39,15 @@ import {
   createBlindDuetAndSealSlotA,
   fetchBlindDuet,
   getOrStartSessionDemoDuet,
+  getTrackedDuetsServerSnapshot,
+  getTrackedDuetsSnapshot,
+  hydrateTrackedDuets,
+  markTrackedDuetViewed,
+  peekBlindDuetStatus,
+  removeTrackedDuet,
   startFreshJudgeDemoDuet,
+  subscribeTrackedDuets,
+  upsertTrackedDuet,
   type BlindDuetRecord,
   type DuetSubmissionRecord,
 } from "@/lib/undertext-client";
@@ -39,6 +57,7 @@ interface BlindDuetStudioProps {
   pages: BookPageSeed[];
   inkStyle: InkStyle;
   initialDuetSlug?: string | null;
+  onSelectDuetSlug?: (slug: string | null) => void;
   onOpenProofDrawer: (tab?: "ranges" | "rls") => void;
 }
 
@@ -47,8 +66,15 @@ export function BlindDuetStudio({
   pages,
   inkStyle,
   initialDuetSlug,
+  onSelectDuetSlug,
   onOpenProofDrawer,
 }: BlindDuetStudioProps) {
+  const trackedDuets = useSyncExternalStore(
+    subscribeTrackedDuets,
+    getTrackedDuetsSnapshot,
+    getTrackedDuetsServerSnapshot
+  );
+
   const [duet, setDuet] = useState<BlindDuetRecord | null>(null);
   const [subs, setSubs] = useState<DuetSubmissionRecord[]>([]);
   const [draftKept, setDraftKept] = useState<number[]>([]);
@@ -56,33 +82,68 @@ export function BlindDuetStudio({
   const [titleInput, setTitleInput] = useState("");
   const [sampleCursor, setSampleCursor] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [previewBlackout, setPreviewBlackout] = useState(false);
+  const [showSelfTestB, setShowSelfTestB] = useState(false);
+  const [autoRevealedJustNow, setAutoRevealedJustNow] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
   const duetReqRef = useRef(0);
 
-  const loadDuet = async (slugOrId: string) => {
-    const reqId = ++duetReqRef.current;
-    setErrorMsg(null);
-    setInitializing(true);
+  const syncUrlToDuet = useCallback((slug: string | null) => {
+    if (typeof window === "undefined") return;
+    const nextUrl = slug
+      ? `/?duet=${encodeURIComponent(slug)}`
+      : window.location.pathname;
     try {
-      const res = await fetchBlindDuet(slugOrId);
-      if (reqId !== duetReqRef.current) return;
-      setDuet(res.duet);
-      setSubs(res.visibleSubmissions);
-      setDraftKept([]);
-      setPreviewBlackout(false);
-    } finally {
-      if (reqId === duetReqRef.current) setInitializing(false);
+      window.history.replaceState(null, "", nextUrl);
+    } catch {
+      // Ignore history errors
     }
-  };
+  }, []);
+
+  const loadDuet = useCallback(
+    async (
+      slugOrId: string,
+      opts?: { fromAutoReveal?: boolean; syncUrl?: boolean }
+    ) => {
+      const reqId = ++duetReqRef.current;
+      setErrorMsg(null);
+      setInitializing(true);
+      try {
+        const res = await fetchBlindDuet(slugOrId);
+        if (reqId !== duetReqRef.current) return;
+        setDuet(res.duet);
+        setSubs(res.visibleSubmissions);
+        setDraftKept([]);
+        setPreviewBlackout(false);
+        setShowSelfTestB(false);
+        setAutoRevealedJustNow(Boolean(opts?.fromAutoReveal));
+        if (res.duet) {
+          markTrackedDuetViewed(res.duet.id);
+          if (opts?.syncUrl) {
+            syncUrlToDuet(res.duet.slug);
+          }
+          onSelectDuetSlug?.(res.duet.slug);
+        }
+        if (opts?.fromAutoReveal) {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      } finally {
+        if (reqId === duetReqRef.current) setInitializing(false);
+      }
+    },
+    [onSelectDuetSlug, syncUrlToDuet]
+  );
 
   const handleStartNewDemoRoom = async (pageId: string) => {
     const reqId = ++duetReqRef.current;
     setErrorMsg(null);
     setBusy(true);
     setInitializing(true);
+    setAutoRevealedJustNow(false);
+    setShowSelfTestB(false);
     try {
       const res = await startFreshJudgeDemoDuet(pageId);
       if (reqId !== duetReqRef.current) return;
@@ -90,6 +151,8 @@ export function BlindDuetStudio({
       setSubs(res.visibleSubmissions);
       setDraftKept([]);
       setPreviewBlackout(false);
+      onSelectDuetSlug?.(null);
+      syncUrlToDuet(null);
     } finally {
       if (reqId === duetReqRef.current) {
         setBusy(false);
@@ -103,13 +166,29 @@ export function BlindDuetStudio({
     const reqId = ++duetReqRef.current;
     void (async () => {
       setInitializing(true);
-      const res = initialDuetSlug
-        ? await fetchBlindDuet(initialDuetSlug)
-        : await getOrStartSessionDemoDuet(page.id);
+      const localTracked = hydrateTrackedDuets();
+      let res;
+      if (initialDuetSlug) {
+        res = await fetchBlindDuet(initialDuetSlug);
+      } else {
+        // Smart Resume: prefer any unread revealed duet, then a waiting Slot A invite, then most recent personal duet
+        const preferred =
+          localTracked.find((d) => d.unreadReveal) ??
+          localTracked.find((d) => d.status === "sealed" && d.mySlot === "A") ??
+          localTracked[0] ??
+          null;
+        res = preferred
+          ? await fetchBlindDuet(preferred.slug)
+          : await getOrStartSessionDemoDuet(page.id);
+      }
       if (!active || reqId !== duetReqRef.current) return;
       setDuet(res.duet);
       setSubs(res.visibleSubmissions);
       setInitializing(false);
+      if (res.duet && !res.duet.id.startsWith("judge-demo-") && !res.duet.id.startsWith("duet-demo-")) {
+        markTrackedDuetViewed(res.duet.id);
+        syncUrlToDuet(res.duet.slug);
+      }
     })();
     return () => {
       active = false;
@@ -164,8 +243,8 @@ export function BlindDuetStudio({
   };
 
   const handleCreateOwnDuet = async () => {
-    if (draftKept.length === 0) {
-      setErrorMsg("Pick at least 1 word before sealing Poet A.");
+    if (draftKept.length < 3) {
+      setErrorMsg("Pick at least 3 words before sealing Poet A.");
       return;
     }
     setBusy(true);
@@ -182,7 +261,7 @@ export function BlindDuetStudio({
         setErrorMsg(res.error ?? "Could not create Blind Duet.");
         return;
       }
-      await loadDuet(res.duet.slug);
+      await loadDuet(res.duet.slug, { syncUrl: true });
       setLabelInput("Poet B");
     } finally {
       setBusy(false);
@@ -191,8 +270,8 @@ export function BlindDuetStudio({
 
   const handleSealPartnerB = async () => {
     if (!duet) return;
-    if (draftKept.length === 0) {
-      setErrorMsg("Keep at least 1 word before sealing your poem.");
+    if (draftKept.length < 3) {
+      setErrorMsg("Pick at least 3 words before sealing your poem.");
       return;
     }
     setBusy(true);
@@ -213,6 +292,7 @@ export function BlindDuetStudio({
       const updated = await fetchBlindDuet(duet.id);
       setDuet(updated.duet);
       setSubs(updated.visibleSubmissions);
+      setShowSelfTestB(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setBusy(false);
@@ -233,6 +313,50 @@ export function BlindDuetStudio({
 
   // While sealed, RLS only returns Poet A's row if the current caller owns it.
   const isMySlotA = Boolean(duet && duet.status === "sealed" && subA);
+  const isRealPersonalDuet = Boolean(
+    duet && !duet.id.startsWith("judge-demo-") && !duet.id.startsWith("duet-demo-")
+  );
+
+  // Live Auto-Reveal Polling for Poet A while waiting on their friend
+  const checkDuetRevealedNow = useCallback(
+    async (manual = false) => {
+      if (!duet || duet.status !== "sealed" || !isMySlotA) return;
+      if (manual) setCheckingStatus(true);
+      try {
+        const latest = await peekBlindDuetStatus(duet.id);
+        if (latest && latest.status === "revealed") {
+          if (isRealPersonalDuet) {
+            upsertTrackedDuet({
+              ...latest,
+              mySlot: "A",
+              unreadReveal: false,
+            });
+          }
+          await loadDuet(latest.slug, { fromAutoReveal: true, syncUrl: true });
+        }
+      } finally {
+        if (manual) setCheckingStatus(false);
+      }
+    },
+    [duet, isMySlotA, isRealPersonalDuet, loadDuet]
+  );
+
+  useEffect(() => {
+    if (!duet || duet.status !== "sealed" || !isMySlotA) return;
+    const runVisibleCheck = () => {
+      if (document.visibilityState === "visible") {
+        void checkDuetRevealedNow(false);
+      }
+    };
+    const interval = window.setInterval(runVisibleCheck, 5000);
+    window.addEventListener("focus", runVisibleCheck);
+    document.addEventListener("visibilitychange", runVisibleCheck);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", runVisibleCheck);
+      document.removeEventListener("visibilitychange", runVisibleCheck);
+    };
+  }, [duet, isMySlotA, checkDuetRevealedNow]);
 
   const duetUnchosenClass = previewBlackout
     ? inkStyle === "charcoal"
@@ -306,8 +430,12 @@ export function BlindDuetStudio({
               setSubs([]);
               setDraftKept([]);
               setPreviewBlackout(false);
+              setShowSelfTestB(false);
+              setAutoRevealedJustNow(false);
               setLabelInput("Poet A");
               setTitleInput("");
+              onSelectDuetSlug?.(null);
+              syncUrlToDuet(null);
             }}
             className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
             style={{
@@ -319,6 +447,84 @@ export function BlindDuetStudio({
           </button>
         </div>
       </div>
+
+      {/* YOUR SHARED DUETS TRACKER — never lose a sent invite or miss when a friend finishes */}
+      {trackedDuets.length > 0 && (
+        <div
+          className="rounded-2xl border p-3 flex flex-wrap items-center gap-2"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
+          <span
+            className="text-[10px] font-semibold uppercase tracking-widest px-1.5"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Your Duets
+          </span>
+          {trackedDuets.map((entry) => {
+            const selected = duet?.id === entry.id;
+            const revealed = entry.status === "revealed";
+            return (
+              <div
+                key={entry.id}
+                className="inline-flex items-center rounded-full border text-xs transition-colors"
+                style={{
+                  backgroundColor: selected
+                    ? revealed
+                      ? "var(--ink-b-bg)"
+                      : "var(--ink-a-bg)"
+                    : "var(--bg-subtle)",
+                  borderColor: entry.unreadReveal
+                    ? "var(--ink-b)"
+                    : selected
+                      ? revealed
+                        ? "var(--ink-b-border)"
+                        : "var(--ink-a-border)"
+                      : "var(--border-subtle)",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => void loadDuet(entry.slug, { syncUrl: true })}
+                  className="pl-3 pr-1.5 py-1.5 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${!revealed ? "animate-pulse" : ""}`}
+                    style={{
+                      backgroundColor: revealed ? "var(--ink-b)" : "var(--ink-a)",
+                    }}
+                  />
+                  <span className="font-medium max-w-[160px] truncate">
+                    {entry.title}
+                  </span>
+                  <span
+                    className="text-[10px] font-semibold"
+                    style={{
+                      color: revealed ? "var(--ink-b)" : "var(--text-secondary)",
+                    }}
+                  >
+                    {entry.unreadReveal
+                      ? "NEW · View!"
+                      : revealed
+                        ? "Revealed"
+                        : "Waiting..."}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove ${entry.title} from Your Duets`}
+                  onClick={() => removeTrackedDuet(entry.id)}
+                  className="pr-2.5 pl-0.5 py-1.5 opacity-60 hover:opacity-100 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* MODE A: CREATE A NEW REAL BLIND DUET (Seal Slot A -> Share ?duet=...) */}
       {!initializing && !duet && (
@@ -419,52 +625,95 @@ export function BlindDuetStudio({
 
             <button
               type="button"
-              disabled={busy || draftKept.length === 0}
+              disabled={busy || draftKept.length < 3}
               onClick={() => void handleCreateOwnDuet()}
               className="w-full py-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
               style={{ backgroundColor: "var(--ink-a)", color: "#fcfaf5" }}
             >
               <Lock className="w-3.5 h-3.5" />
-              <span>{busy ? "Sealing..." : "Seal Poet A & Create Invite Link"}</span>
+              <span>
+                {busy
+                  ? "Sealing..."
+                  : draftKept.length < 3
+                    ? `Pick ${3 - draftKept.length} more word${3 - draftKept.length === 1 ? "" : "s"} to seal`
+                    : "Seal Poet A & Create Invite Link"}
+              </span>
             </button>
           </aside>
         </div>
       )}
 
-      {/* MODE B: SEALED CHAMBER (Split-Screen Proof of RLS withholding Partner A!) */}
+      {/* MODE B: SEALED CHAMBER (Split-Screen Proof OR Live Auto-Reveal Waiting Room for Poet A!) */}
       {duet && duet.status === "sealed" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Partner A Chamber — Physically Sealed by PostgreSQL RLS */}
           <div
-            className="lg:col-span-4 studio-card rounded-2xl p-6 space-y-4 border-2 border-dashed"
+            className={`${isMySlotA && isRealPersonalDuet && !showSelfTestB ? "lg:col-span-12 max-w-2xl mx-auto w-full" : "lg:col-span-4"} studio-card rounded-2xl p-6 space-y-4 border-2 border-dashed`}
             style={{ borderColor: isMySlotA ? "var(--ink-b-border)" : "var(--ink-a-border)" }}
           >
-            <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4" style={{ color: "var(--ink-a)" }} />
-              <span className="folio-eyebrow" style={{ color: "var(--ink-a)" }}>
-                Poet A · {isMySlotA ? "Your Sealed Poem" : "Sealed & Waiting"}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4" style={{ color: "var(--ink-a)" }} />
+                <span className="folio-eyebrow" style={{ color: "var(--ink-a)" }}>
+                  Poet A · {isMySlotA ? "Your Sealed Poem" : "Sealed & Waiting"}
+                </span>
+              </div>
+              {isMySlotA && (
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                  style={{ backgroundColor: "var(--ink-b-bg)", color: "var(--ink-b)" }}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--ink-b)" }} />
+                  Live Waiting Room
+                </span>
+              )}
             </div>
 
             {isMySlotA && subA ? (
               <>
                 <div className="p-4 rounded-xl border" style={{ backgroundColor: "var(--bg-leaf)", borderColor: "var(--border-subtle)" }}>
-                  <pre className="font-book text-[1.1rem] leading-[1.65] whitespace-pre-wrap">
+                  <pre className="font-book text-[1.15rem] leading-[1.65] whitespace-pre-wrap">
                     {subA.poem_text}
                   </pre>
                 </div>
                 <p className="text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                  Share this invite link with a friend. They cannot see your poem until they seal theirs. You can also carve Poet B below to test the reveal yourself.
+                  <strong>No second link needed:</strong> Send this invite link to a friend.
+                  They cannot see your poem until they finish theirs. The moment they seal
+                  it, <strong>this page unlocks both poems automatically</strong> — and you
+                  will also see a <strong>Ready</strong> alert on the Blind Duet tab if you
+                  switch tabs or come back later.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyInvite()}
-                  className="w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
-                  style={{ backgroundColor: "var(--ink-b)", color: "#fcfaf5" }}
-                >
-                  {inviteCopied ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
-                  <span>{inviteCopied ? "Invite Link Copied!" : "Copy Blind-Duet Invite Link"}</span>
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyInvite()}
+                    className="flex-1 min-w-[200px] py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    style={{ backgroundColor: "var(--ink-b)", color: "#fcfaf5" }}
+                  >
+                    {inviteCopied ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                    <span>{inviteCopied ? "Invite Link Copied!" : "Copy Blind-Duet Invite Link"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={checkingStatus}
+                    onClick={() => void checkDuetRevealedNow(true)}
+                    className="py-2.5 px-4 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${checkingStatus ? "animate-spin" : ""}`} />
+                    <span>{checkingStatus ? "Checking..." : "Check Now"}</span>
+                  </button>
+                </div>
+                {isRealPersonalDuet && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSelfTestB((v) => !v)}
+                    className="text-[11px] font-medium underline cursor-pointer"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    {showSelfTestB ? "Hide Poet B self-test" : "Want to test Poet B yourself on this device?"}
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -495,6 +744,7 @@ export function BlindDuetStudio({
           </div>
 
           {/* Poet B Live Carving Leaf */}
+          {(!isMySlotA || !isRealPersonalDuet || showSelfTestB) && (
           <div className="lg:col-span-8 space-y-4">
             {/* Compact Top Action Bar so CTA & live draft preview are never buried below 180 words */}
             <div className="studio-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
@@ -526,7 +776,7 @@ export function BlindDuetStudio({
 
               <button
                 type="button"
-                disabled={busy || draftKept.length === 0}
+                disabled={busy || draftKept.length < 3}
                 onClick={() => void handleSealPartnerB()}
                 className="px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-45 shrink-0"
                 style={{ backgroundColor: "var(--ink-b)", color: "#fcfaf5" }}
@@ -535,7 +785,9 @@ export function BlindDuetStudio({
                 <span>
                   {busy
                     ? "Sealing & revealing..."
-                    : "Seal My Poem & Reveal Both"}
+                    : draftKept.length < 3
+                      ? `Pick ${3 - draftKept.length} more word${3 - draftKept.length === 1 ? "" : "s"}`
+                      : "Seal My Poem & Reveal Both"}
                 </span>
               </button>
             </div>
@@ -595,12 +847,30 @@ export function BlindDuetStudio({
               </div>
             </div>
           </div>
+          )}
         </div>
       )}
 
       {/* MODE C: REVEALED MUTUAL DUET (Dual-Ink X-Ray Spread!) */}
       {duet && duet.status === "revealed" && (
         <div className="space-y-5 animate-stamp-reveal">
+          {autoRevealedJustNow && (
+            <div
+              className="p-4 rounded-2xl border flex items-center gap-2.5 text-sm font-medium"
+              style={{
+                backgroundColor: "var(--ink-a-bg)",
+                borderColor: "var(--ink-a-border)",
+                color: "var(--text-primary)",
+              }}
+            >
+              <Sparkles className="w-4 h-4 shrink-0" style={{ color: "var(--ink-a)" }} />
+              <span>
+                <strong>Your friend just finished their poem</strong> — both poems
+                unlocked automatically right here!
+              </span>
+            </div>
+          )}
+
           <div
             className="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3"
             style={{ backgroundColor: "var(--ink-b-bg)", borderColor: "var(--ink-b-border)" }}

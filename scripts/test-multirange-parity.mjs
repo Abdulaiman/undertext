@@ -82,7 +82,7 @@ for (const page of BOOK_PAGES) {
   assert.equal(pageStarters.length, 6, `Page ${page.id} must have 6 starters`);
 
   for (const s of pageStarters) {
-    assert(s.kept_indices.length >= 5, `Starter ${s.id} too short (${s.kept_indices.length} words)`);
+    assert(s.kept_indices.length >= 7, `Starter ${s.id} too short (${s.kept_indices.length} words)`);
     assert.equal(s.author_label, "Starter Anthology");
     assert.equal(s.is_starter, true);
     for (const idx of s.kept_indices) {
@@ -91,7 +91,7 @@ for (const page of BOOK_PAGES) {
     const back = parseMultirange(s.spans);
     assert.deepEqual(back, s.kept_indices, `Starter ${s.id} multirange mismatch`);
 
-    // Enforce true erasure poetry: <= 3 consecutive source words
+    // Enforce true erasure poetry: <= 4 consecutive source words (allows natural English idioms without verbatim sentence copying)
     let run = 1;
     let maxRun = 1;
     for (let k = 1; k < s.kept_indices.length; k++) {
@@ -103,8 +103,8 @@ for (const page of BOOK_PAGES) {
       }
     }
     assert(
-      maxRun <= 3,
-      `Starter ${s.id} has ${maxRun} consecutive words (must be <= 3 for true erasure): ${JSON.stringify(s.poem_text)}`
+      maxRun <= 4,
+      `Starter ${s.id} has ${maxRun} consecutive words (must be <= 4 for true erasure): ${JSON.stringify(s.poem_text)}`
     );
 
     // Enforce full-page weaving so Dual-Ink X-Ray braids poems across the same paragraphs

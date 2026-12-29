@@ -123,10 +123,8 @@ function cleanWordForLine(word: string): string {
 
 /**
  * Format kept word indices into breathable poetic lines and stanzas.
- * - Breaks line when gap >= 5, current line reaches 5 words, or previous raw
- *   token ended a sentence/clause (`.`, `?`, `!`, `;`) with >= 2 words on the line.
- * - Inserts a blank stanza line only when gap > 32 AND the current stanza already
- *   has >= 2 lines or >= 4 words (prevents sparse poems shattering into 1-word islands).
+ * - Keeps natural 3–7 word clauses together instead of splitting every skipped gap into 1-word vertical lines.
+ * - Breaks at natural sentence/clause endings, comma pauses, or larger jumps across the page.
  */
 export function extractPoemText(words: string[], keptIndices: number[]): string {
   const sorted = normalizeIndices(keptIndices).filter((i) => i < words.length);
@@ -134,36 +132,34 @@ export function extractPoemText(words: string[], keptIndices: number[]): string 
   const lines: string[] = [];
   let current: string[] = [cleanWordForLine(words[sorted[0]])];
   let stanzaLines = 0;
-  let stanzaWords = 1;
 
   for (let i = 1; i < sorted.length; i++) {
     const prevRaw = words[sorted[i - 1]];
     const gap = sorted[i] - sorted[i - 1];
     const token = cleanWordForLine(words[sorted[i]]);
-    const prevEndedClause =
-      /[.!?;]$/.test(prevRaw) && !/^(Mr|Mrs|Ms|Dr|St)\.$/i.test(prevRaw);
+    const prevEndedSentence =
+      /[.!?;:]$/.test(prevRaw) && !/^(Mr|Mrs|Ms|Dr|St)\.$/i.test(prevRaw);
+    const prevEndedComma = /,$/.test(prevRaw) && current.length >= 2;
 
-    const shouldStanzaBreak =
-      gap > 32 && (stanzaLines >= 1 || stanzaWords >= 4);
+    const shouldStanzaBreak = gap > 65 && stanzaLines >= 2;
     const shouldLineBreak =
-      gap >= 5 ||
-      current.length >= 5 ||
-      prevEndedClause;
+      current.length >= 8 ||
+      prevEndedSentence ||
+      prevEndedComma ||
+      (current.length >= 4 && gap >= 5) ||
+      (current.length >= 3 && gap >= 10);
 
     if (shouldStanzaBreak) {
       lines.push(current.join(" "));
       lines.push("");
       current = [token];
       stanzaLines = 0;
-      stanzaWords = 1;
     } else if (shouldLineBreak) {
       lines.push(current.join(" "));
       stanzaLines++;
       current = [token];
-      stanzaWords++;
     } else {
       current.push(token);
-      stanzaWords++;
     }
   }
   lines.push(current.join(" "));

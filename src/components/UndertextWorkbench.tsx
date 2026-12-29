@@ -26,9 +26,15 @@ import {
   fetchPoemsForPage,
   findNegativeSpaceTwins,
   getCurrentUser,
+  getTrackedDuetsServerSnapshot,
+  getTrackedDuetsSnapshot,
   getWireLogsServerSnapshot,
   getWireLogsSnapshot,
+  hydrateTrackedDuets,
+  markTrackedDuetViewed,
+  refreshTrackedDuetsStatus,
   saveCarvedPoem,
+  subscribeTrackedDuets,
   subscribeWireLogs,
   type AuthUser,
   type PoemRecord,
@@ -83,6 +89,11 @@ export function UndertextWorkbench() {
     subscribeWireLogs,
     getWireLogsSnapshot,
     getWireLogsServerSnapshot
+  );
+  const trackedDuets = useSyncExternalStore(
+    subscribeTrackedDuets,
+    getTrackedDuetsSnapshot,
+    getTrackedDuetsServerSnapshot
   );
 
   const [activeTab, setActiveTab] = useState<StudioTab>("carve");
@@ -258,32 +269,75 @@ export function UndertextWorkbench() {
     }
   };
 
+  // Hydrate tracked personal duets & poll silently while any duet awaits a friend
+  useEffect(() => {
+    const initial = hydrateTrackedDuets();
+    if (initial.some((d) => d.status === "sealed")) {
+      void refreshTrackedDuetsStatus();
+    }
+  }, []);
+
+  const hasPendingTrackedDuet = trackedDuets.some((d) => d.status === "sealed");
+  useEffect(() => {
+    if (!hasPendingTrackedDuet) return;
+    const runVisibleRefresh = () => {
+      if (document.visibilityState === "visible") {
+        void refreshTrackedDuetsStatus();
+      }
+    };
+    const interval = window.setInterval(runVisibleRefresh, 8000);
+    window.addEventListener("focus", runVisibleRefresh);
+    document.addEventListener("visibilitychange", runVisibleRefresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", runVisibleRefresh);
+      document.removeEventListener("visibilitychange", runVisibleRefresh);
+    };
+  }, [hasPendingTrackedDuet]);
+
+  const unreadRevealDuets = trackedDuets.filter((d) => d.unreadReveal);
+  const pendingWaitingCount = trackedDuets.filter(
+    (d) => d.status === "sealed" && d.mySlot === "A"
+  ).length;
+  const activeAlertDuet = unreadRevealDuets[0] ?? null;
+
   const handleFindTwin = async () => {
     setLastError(null);
-    if (keptIndices.length === 0) {
-      setLastError("Keep at least 1 word on the page first.");
+    if (keptIndices.length < 3) {
+      setLastError("Pick at least 3 words to form a complete poem first.");
       return;
     }
     setBusy(true);
     try {
-      const saveRes = await saveCarvedPoem({
-        pageId: activePage.id,
-        keptIndices,
-        inkStyle,
-        authorLabel: authorLabel.trim() || user?.name || "Anonymous Poet",
-        parentPoemId: parentPoem?.id ?? null,
-      });
+      const targetSpans = indicesToMultirange(keptIndices);
+      const existingMatch = !parentPoem
+        ? pagePoems.find(
+            (p) => p.page_id === activePage.id && p.spans === targetSpans
+          )
+        : undefined;
 
       let savedPoem: PoemRecord;
-      if (saveRes.ok && saveRes.poem) {
-        savedPoem = saveRes.poem;
+      if (existingMatch) {
+        savedPoem = existingMatch;
       } else {
-        setLastError(saveRes.error ?? "Unable to save poem.");
-        return;
-      }
+        const saveRes = await saveCarvedPoem({
+          pageId: activePage.id,
+          keptIndices,
+          inkStyle,
+          authorLabel: authorLabel.trim() || user?.name || "Anonymous Poet",
+          parentPoemId: parentPoem?.id ?? null,
+        });
 
-      const listRes = await fetchPoemsForPage(activePage.id);
-      setPagePoems(listRes.poems);
+        if (saveRes.ok && saveRes.poem) {
+          savedPoem = saveRes.poem;
+        } else {
+          setLastError(saveRes.error ?? "Unable to save poem.");
+          return;
+        }
+
+        const listRes = await fetchPoemsForPage(activePage.id);
+        setPagePoems(listRes.poems);
+      }
 
       if (parentPoem) {
         // Show the newly carved reply paired directly with its locked parent!
@@ -318,18 +372,33 @@ export function UndertextWorkbench() {
 
   const handleCopyShareLink = async (): Promise<string | null> => {
     setLastError(null);
-    const saveRes = await saveCarvedPoem({
-      pageId: activePage.id,
-      keptIndices,
-      inkStyle,
-      authorLabel: authorLabel.trim() || user?.name || "Anonymous Poet",
-      parentPoemId: parentPoem?.id ?? null,
-    });
-    if (!saveRes.ok || !saveRes.poem) {
-      setLastError(saveRes.error ?? "Could not generate share link.");
+    if (keptIndices.length < 3) {
+      setLastError("Pick at least 3 words before copying a share link.");
       return null;
     }
-    const url = `${window.location.origin}/?poem=${encodeURIComponent(saveRes.poem.slug)}`;
+    const targetSpans = indicesToMultirange(keptIndices);
+    const existingMatch = !parentPoem
+      ? pagePoems.find(
+          (p) => p.page_id === activePage.id && p.spans === targetSpans
+        )
+      : undefined;
+
+    let poemToShare: PoemRecord | null = existingMatch ?? null;
+    if (!poemToShare) {
+      const saveRes = await saveCarvedPoem({
+        pageId: activePage.id,
+        keptIndices,
+        inkStyle,
+        authorLabel: authorLabel.trim() || user?.name || "Anonymous Poet",
+        parentPoemId: parentPoem?.id ?? null,
+      });
+      if (!saveRes.ok || !saveRes.poem) {
+        setLastError(saveRes.error ?? "Could not generate share link.");
+        return null;
+      }
+      poemToShare = saveRes.poem;
+    }
+    const url = `${window.location.origin}/?poem=${encodeURIComponent(poemToShare.slug)}`;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -392,7 +461,48 @@ export function UndertextWorkbench() {
         onToggleTheme={handleToggleTheme}
         user={user}
         onOpenAuth={() => setAuthOpen(true)}
+        duetReadyCount={unreadRevealDuets.length}
+        duetWaitingCount={pendingWaitingCount}
       />
+
+      {activeAlertDuet &&
+        (activeTab !== "duet" || initialDuetSlug !== activeAlertDuet.slug) && (
+          <div className="max-w-[1440px] mx-auto w-full px-3 sm:px-6 pt-3">
+            <div
+              className="px-4 py-2.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+              style={{
+                backgroundColor: "var(--ink-b-bg)",
+                borderColor: "var(--ink-b-border)",
+              }}
+            >
+              <span>
+                <strong>Your friend finished your Blind Duet</strong> (“
+                {activeAlertDuet.title}”)! Both poems are unlocked and ready.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    markTrackedDuetViewed(activeAlertDuet.id);
+                    setInitialDuetSlug(activeAlertDuet.slug);
+                    setActiveTab("duet");
+                  }}
+                  className="px-3 py-1 rounded-full font-semibold cursor-pointer"
+                  style={{ backgroundColor: "var(--ink-b)", color: "#fcfaf5" }}
+                >
+                  See Both Poems →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => markTrackedDuetViewed(activeAlertDuet.id)}
+                  className="px-2 py-1 opacity-75 hover:opacity-100 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       <main className="flex-1">
         {activeTab === "carve" && (
@@ -434,6 +544,7 @@ export function UndertextWorkbench() {
             pages={pages}
             inkStyle={inkStyle}
             initialDuetSlug={initialDuetSlug}
+            onSelectDuetSlug={setInitialDuetSlug}
             onOpenProofDrawer={(tab = "ranges") => {
               setProofInitialTab(tab);
               setProofOpen(true);

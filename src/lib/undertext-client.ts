@@ -139,7 +139,158 @@ function logWire(entry: Omit<WireLogEntry, "id" | "timestamp">) {
 // Persistent Anonymous Poet Token (`x-undertext-token` for zero-login Blind Duets)
 // ============================================================================
 const TOKEN_KEY = "undertext-poet-token-v1";
-const LOCAL_STORE_KEY = "undertext-local-parity-v1";
+const LOCAL_STORE_KEY = "undertext-local-parity-v2";
+const MY_DUETS_KEY = "undertext-my-duets-v1";
+
+export interface TrackedDuetEntry {
+  id: string;
+  slug: string;
+  page_id: string;
+  title: string;
+  mySlot: "A" | "B";
+  status: "sealed" | "revealed";
+  shared_word_count: number | null;
+  revealed_at: string | null;
+  created_at: string;
+  unreadReveal: boolean;
+}
+
+// ============================================================================
+// Persistent "Your Duets" Store (`useSyncExternalStore`-compatible, SSR-safe)
+// ============================================================================
+const EMPTY_TRACKED_DUETS: TrackedDuetEntry[] = [];
+let trackedDuetsCache: TrackedDuetEntry[] = EMPTY_TRACKED_DUETS;
+let trackedDuetsHydrated = false;
+const trackedDuetsListeners = new Set<() => void>();
+
+function emitTrackedDuets() {
+  for (const l of trackedDuetsListeners) l();
+}
+
+function readTrackedDuetsFromStorage(): TrackedDuetEntry[] {
+  if (typeof window === "undefined") return EMPTY_TRACKED_DUETS;
+  try {
+    const raw = window.localStorage.getItem(MY_DUETS_KEY);
+    if (!raw) return EMPTY_TRACKED_DUETS;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return EMPTY_TRACKED_DUETS;
+    return parsed.filter(
+      (x): x is TrackedDuetEntry =>
+        Boolean(x) &&
+        typeof x === "object" &&
+        typeof (x as TrackedDuetEntry).id === "string" &&
+        typeof (x as TrackedDuetEntry).slug === "string"
+    );
+  } catch {
+    return EMPTY_TRACKED_DUETS;
+  }
+}
+
+function writeTrackedDuets(next: TrackedDuetEntry[]) {
+  trackedDuetsCache = next.slice(0, 20);
+  trackedDuetsHydrated = true;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(MY_DUETS_KEY, JSON.stringify(trackedDuetsCache));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  emitTrackedDuets();
+}
+
+export function hydrateTrackedDuets(): TrackedDuetEntry[] {
+  if (typeof window === "undefined") return EMPTY_TRACKED_DUETS;
+  if (!trackedDuetsHydrated) {
+    trackedDuetsCache = readTrackedDuetsFromStorage();
+    trackedDuetsHydrated = true;
+    emitTrackedDuets();
+  }
+  return trackedDuetsCache;
+}
+
+export function subscribeTrackedDuets(cb: () => void): () => void {
+  trackedDuetsListeners.add(cb);
+  if (typeof window !== "undefined") {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === MY_DUETS_KEY) {
+        trackedDuetsCache = readTrackedDuetsFromStorage();
+        trackedDuetsHydrated = true;
+        cb();
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      trackedDuetsListeners.delete(cb);
+      window.removeEventListener("storage", onStorage);
+    };
+  }
+  return () => trackedDuetsListeners.delete(cb);
+}
+
+export function getTrackedDuetsSnapshot(): TrackedDuetEntry[] {
+  return trackedDuetsCache;
+}
+
+export function getTrackedDuetsServerSnapshot(): TrackedDuetEntry[] {
+  return EMPTY_TRACKED_DUETS;
+}
+
+function isPersonalDuetId(duetId: string): boolean {
+  return !duetId.startsWith("judge-demo-") && !duetId.startsWith("duet-demo-");
+}
+
+export function upsertTrackedDuet(entry: {
+  id: string;
+  slug: string;
+  page_id: string;
+  title: string;
+  mySlot: "A" | "B";
+  status: "sealed" | "revealed";
+  shared_word_count: number | null;
+  revealed_at: string | null;
+  created_at: string;
+  unreadReveal?: boolean;
+}) {
+  if (typeof window === "undefined" || !isPersonalDuetId(entry.id)) return;
+  const current = trackedDuetsHydrated ? trackedDuetsCache : readTrackedDuetsFromStorage();
+  const existing = current.find((d) => d.id === entry.id);
+  const nextEntry: TrackedDuetEntry = {
+    id: entry.id,
+    slug: entry.slug,
+    page_id: entry.page_id,
+    title: entry.title,
+    mySlot: existing?.mySlot ?? entry.mySlot,
+    status: entry.status,
+    shared_word_count: entry.shared_word_count,
+    revealed_at: entry.revealed_at,
+    created_at: existing?.created_at ?? entry.created_at,
+    unreadReveal: entry.unreadReveal ?? existing?.unreadReveal ?? false,
+  };
+  const next = [nextEntry, ...current.filter((d) => d.id !== entry.id)];
+  writeTrackedDuets(next);
+}
+
+export function markTrackedDuetViewed(idOrSlug: string) {
+  if (typeof window === "undefined") return;
+  const current = trackedDuetsHydrated ? trackedDuetsCache : readTrackedDuetsFromStorage();
+  let changed = false;
+  const next = current.map((d) => {
+    if ((d.id === idOrSlug || d.slug === idOrSlug) && d.unreadReveal) {
+      changed = true;
+      return { ...d, unreadReveal: false };
+    }
+    return d;
+  });
+  if (changed) writeTrackedDuets(next);
+}
+
+export function removeTrackedDuet(idOrSlug: string) {
+  if (typeof window === "undefined") return;
+  const current = trackedDuetsHydrated ? trackedDuetsCache : readTrackedDuetsFromStorage();
+  const next = current.filter((d) => d.id !== idOrSlug && d.slug !== idOrSlug);
+  writeTrackedDuets(next);
+}
 
 let cachedPoetToken: string | null = null;
 
@@ -446,7 +597,7 @@ function buildInitialLocalDb(): LocalParityDb {
       id: "duet-demo-revealed",
       slug: "demo-frank-interlock",
       page_id: "frankenstein-1818",
-      title: "Night & Rain (Starter Example)",
+      title: "One in the Morning & Infinite Care",
       status: "revealed",
       shared_word_count: 0,
       revealed_at: "2026-12-28T00:01:00Z",
@@ -644,6 +795,15 @@ export async function saveCarvedPoem(input: {
       isLiveAws: false,
     };
   }
+  if (kept.length < 3 && !input.parentPoemId) {
+    return {
+      ok: false,
+      poem: null,
+      error: "Pick at least 3 words to form a complete poem.",
+      status: 400,
+      isLiveAws: false,
+    };
+  }
 
   const spans = indicesToMultirange(kept);
   const poemText = extractPoemText(page.words, kept);
@@ -738,6 +898,10 @@ export async function saveCarvedPoem(input: {
         return { ok: false, poem: null, error: msg, status: 400, isLiveAws: false };
       }
     }
+  }
+  if (kept.length < 3) {
+    const msg = `Pick at least 3 words to form a poem (kept ${kept.length})`;
+    return { ok: false, poem: null, error: msg, status: 400, isLiveAws: false };
   }
 
   const record: PoemRecord = {
@@ -950,6 +1114,108 @@ export async function fetchBlindDuet(slugOrId: string): Promise<{
   return { duet, visibleSubmissions: visible, isLiveAws: false };
 }
 
+/**
+ * Quiet status check for a single Blind Duet waiting room.
+ * Does not spam wireLogs while the duet stays sealed.
+ */
+export async function peekBlindDuetStatus(
+  duetId: string
+): Promise<BlindDuetRecord | null> {
+  if (!/^[a-zA-Z0-9_-]{2,80}$/.test(duetId)) return null;
+
+  if (hasConfiguredAmplifyBackend()) {
+    const res = await restFetch<BlindDuetRecord[]>(
+      "GET",
+      `/rest/blind_duets?select=id,slug,page_id,title,status,shared_word_count,revealed_at,created_at&id=eq.${encodeURIComponent(duetId)}&limit=1`
+    );
+    if (res.ok && res.data?.[0]) {
+      const latest = res.data[0];
+      if (latest.status === "revealed") {
+        logWire({
+          method: "GET",
+          endpoint: `/rest/blind_duets?id=eq.${latest.id}`,
+          status: res.status,
+          statusText: res.statusText,
+          durationMs: res.durationMs,
+          rowCount: 1,
+          highlightNote: "Friend finished Blind Duet -> status: revealed!",
+          responsePreview: JSON.stringify(latest, null, 2),
+          isLiveAws: true,
+        });
+      }
+      return latest;
+    }
+    return null;
+  }
+
+  const db = readLocalDb();
+  return db.duets.find((d) => d.id === duetId) ?? null;
+}
+
+/**
+ * Batch-checks status of all tracked personal duets and marks newly revealed
+ * duets with `unreadReveal = true` so Poet A gets notified automatically.
+ */
+export async function refreshTrackedDuetsStatus(): Promise<TrackedDuetEntry[]> {
+  const current = hydrateTrackedDuets();
+  const pending = current.filter((d) => d.status === "sealed");
+  if (pending.length === 0) return current;
+
+  const ids = pending.map((d) => d.id).filter((id) => /^[a-zA-Z0-9_-]{2,80}$/.test(id));
+  if (ids.length === 0) return current;
+
+  let fetched: BlindDuetRecord[] = [];
+  if (hasConfiguredAmplifyBackend()) {
+    const inList = ids.map(encodeURIComponent).join(",");
+    const res = await restFetch<BlindDuetRecord[]>(
+      "GET",
+      `/rest/blind_duets?select=id,slug,page_id,title,status,shared_word_count,revealed_at,created_at&id=in.(${inList})`
+    );
+    if (!res.ok || !res.data) return current;
+    fetched = res.data;
+  } else {
+    const db = readLocalDb();
+    fetched = db.duets.filter((d) => ids.includes(d.id));
+  }
+
+  if (fetched.length === 0) return current;
+  const byId = new Map(fetched.map((d) => [d.id, d]));
+  let changed = false;
+
+  const next = current.map((entry) => {
+    const live = byId.get(entry.id);
+    if (!live) return entry;
+    const justRevealed = entry.status === "sealed" && live.status === "revealed";
+    if (justRevealed || live.status !== entry.status || live.shared_word_count !== entry.shared_word_count) {
+      changed = true;
+      if (justRevealed) {
+        logWire({
+          method: "GET",
+          endpoint: `/rest/blind_duets?id=in.(${ids.length})`,
+          status: 200,
+          statusText: "OK",
+          durationMs: 0,
+          rowCount: 1,
+          highlightNote: `Friend finished Blind Duet "${live.title}" -> status: revealed!`,
+          responsePreview: JSON.stringify(live, null, 2),
+          isLiveAws: hasConfiguredAmplifyBackend(),
+        });
+      }
+      return {
+        ...entry,
+        status: live.status,
+        shared_word_count: live.shared_word_count,
+        revealed_at: live.revealed_at,
+        unreadReveal: justRevealed ? true : entry.unreadReveal,
+      };
+    }
+    return entry;
+  });
+
+  if (changed) writeTrackedDuets(next);
+  return changed ? next : current;
+}
+
 export async function createBlindDuetAndSealSlotA(input: {
   pageId: string;
   title: string;
@@ -963,8 +1229,12 @@ export async function createBlindDuetAndSealSlotA(input: {
 }> {
   const page = getBookPageById(input.pageId);
   const kept = normalizeIndices(input.keptIndices);
-  if (kept.length === 0) {
-    return { ok: false, duet: null, error: "Keep at least 1 word first." };
+  if (kept.length < 3) {
+    return {
+      ok: false,
+      duet: null,
+      error: "Pick at least 3 words before sealing your poem.",
+    };
   }
 
   const token = getOrCreatePoetToken();
@@ -1015,6 +1285,11 @@ export async function createBlindDuetAndSealSlotA(input: {
     if (!dRes.ok || !dRes.data) {
       return { ok: false, duet: null, error: dRes.errorText };
     }
+    upsertTrackedDuet({
+      ...dRes.data,
+      mySlot: "A",
+      unreadReveal: false,
+    });
     void poemText;
     return { ok: true, duet: dRes.data, error: null };
   }
@@ -1039,6 +1314,11 @@ export async function createBlindDuetAndSealSlotA(input: {
     committed_at: new Date().toISOString(),
   });
   writeLocalDb(db);
+  upsertTrackedDuet({
+    ...created,
+    mySlot: "A",
+    unreadReveal: false,
+  });
   return { ok: true, duet: created, error: null };
 }
 
@@ -1057,8 +1337,12 @@ export async function commitBlindDuetSlot(input: {
 }> {
   const page = getBookPageById(input.pageId);
   const kept = normalizeIndices(input.keptIndices);
-  if (kept.length === 0) {
-    return { ok: false, result: null, error: "Keep at least 1 word to seal." };
+  if (kept.length < 3) {
+    return {
+      ok: false,
+      result: null,
+      error: "Pick at least 3 words before sealing your poem.",
+    };
   }
   const token = input.tokenOverride ?? getOrCreatePoetToken();
   const spans = indicesToMultirange(kept);
@@ -1097,6 +1381,16 @@ export async function commitBlindDuetSlot(input: {
     });
     if (!res.ok || !res.data) {
       return { ok: false, result: null, error: res.errorText };
+    }
+    if (isPersonalDuetId(input.duetId)) {
+      const liveMeta = await peekBlindDuetStatus(input.duetId);
+      if (liveMeta) {
+        upsertTrackedDuet({
+          ...liveMeta,
+          mySlot: input.slot,
+          unreadReveal: false,
+        });
+      }
     }
     return { ok: true, result: { ...res.data, isLiveAws: true }, error: null };
   }
@@ -1139,6 +1433,13 @@ export async function commitBlindDuetSlot(input: {
     duet.revealed_at = new Date().toISOString();
   }
   writeLocalDb(db);
+  if (isPersonalDuetId(duet.id)) {
+    upsertTrackedDuet({
+      ...duet,
+      mySlot: input.slot,
+      unreadReveal: false,
+    });
+  }
 
   const result: DuetCommitResult = {
     duet_id: duet.id,
@@ -1298,10 +1599,10 @@ export async function testParentCollisionReject(parentPoem: PoemRecord): Promise
   message: string;
 }> {
   const parentIndices = parseMultirange(parentPoem.spans);
-  const collidingIndex = parentIndices[0] ?? 0;
+  const collidingIndices = parentIndices.slice(0, Math.min(3, Math.max(1, parentIndices.length)));
   const res = await saveCarvedPoem({
     pageId: parentPoem.page_id,
-    keptIndices: [collidingIndex],
+    keptIndices: collidingIndices,
     inkStyle: "india-ink",
     authorLabel: "Collision Proof Probe",
     parentPoemId: parentPoem.id,

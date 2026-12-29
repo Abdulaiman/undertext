@@ -17,6 +17,8 @@ interface FolioHeaderProps {
   onToggleTheme: () => void;
   user: AuthUser | null;
   onOpenAuth: () => void;
+  duetReadyCount?: number;
+  duetWaitingCount?: number;
 }
 
 const TABS: Array<{ id: StudioTab; num: string; label: string; short: string }> = [
@@ -35,6 +37,8 @@ export function FolioHeader({
   onToggleTheme,
   user,
   onOpenAuth,
+  duetReadyCount = 0,
+  duetWaitingCount = 0,
 }: FolioHeaderProps) {
   return (
     <header
@@ -101,6 +105,22 @@ export function FolioHeader({
                 </span>
                 <span className="hidden md:inline font-semibold">{t.label}</span>
                 <span className="md:hidden font-semibold">{t.short}</span>
+                {t.id === "duet" && duetReadyCount > 0 && (
+                  <span
+                    className="px-1.5 py-0.5 rounded-full text-[9px] font-bold leading-none"
+                    style={{ backgroundColor: "var(--ink-b)", color: "#fcfaf5" }}
+                  >
+                    <span className="lg:hidden">{duetReadyCount}</span>
+                    <span className="hidden lg:inline">{duetReadyCount} Ready</span>
+                  </span>
+                )}
+                {t.id === "duet" && duetReadyCount === 0 && duetWaitingCount > 0 && (
+                  <span
+                    title="Waiting on a friend to finish your Blind Duet"
+                    className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0"
+                    style={{ backgroundColor: "var(--ink-a)" }}
+                  />
+                )}
               </button>
             );
           })}

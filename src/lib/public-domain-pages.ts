@@ -119,292 +119,292 @@ interface RawStarterSpec {
 }
 
 /**
- * 30 Hand-Crafted, Full-Page-Weaving Erasure Poems (6 per folio).
+ * 30 Hand-Crafted, Meaningful, Complete-Sentence Erasure Poems (6 per folio).
  * Honestly badged in UI as "Starter Anthology" (curated by the creator to seed negative space).
  * Rules enforced by `npm run test:math`:
  *   - 100% pairwise disjoint (`0` shared word positions) per folio
- *   - At most 3 consecutive source words (`maxConsecutive <= 3`)
+ *   - Complete, immediately understandable thoughts (`word_count_kept >= 7`, `maxConsecutive <= 4`)
  *   - Full-page weaving (`lastIdx - firstIdx >= 55`) so X-Ray braids poems through the same sentences
  */
 const RAW_STARTERS: RawStarterSpec[] = [
   // === FOLIO 01: Frankenstein (1818) — 6 weaving disjoint erasure poems ===
   {
     id: "starter-frank-1",
-    slug: "frank-night-collected-me",
+    slug: "frank-one-in-the-morning",
     page_id: "frankenstein-1818",
-    title_hint: "Night Collected Me",
+    title_hint: "One in the Morning",
     ink_style: "india-ink",
-    // "night / collected / me / into / morning / I / breathed / beneath"
-    kept_indices: [5, 25, 31, 40, 55, 78, 89, 151],
+    // "one in the morning / my candle was burnt out / and I scarcely covered the work"
+    kept_indices: [52, 53, 54, 55, 64, 65, 66, 68, 69, 129, 130, 143, 144, 145, 146],
   },
   {
     id: "starter-frank-2",
-    slug: "frank-rain-saw-emotions",
+    slug: "frank-collected-life-care",
     page_id: "frankenstein-1818",
-    title_hint: "The Rain Saw My Emotions",
+    title_hint: "Infinite Care",
     ink_style: "charcoal",
-    // "the rain / saw / my emotions / lustrous / eyes"
-    kept_indices: [56, 57, 79, 102, 103, 157, 179],
+    // "on a dreary night / I collected life around me / with infinite care"
+    kept_indices: [2, 3, 4, 5, 24, 25, 29, 30, 31, 113, 115, 118],
   },
   {
     id: "starter-frank-3",
-    slug: "frank-candle-infinite-care",
+    slug: "frank-describe-this-catastrophe",
     page_id: "frankenstein-1818",
-    title_hint: "Candle & Infinite Care",
+    title_hint: "This Catastrophe",
     ink_style: "india-ink",
-    // "I beheld / life / lay / candle / burnt / infinite / care"
-    kept_indices: [9, 10, 29, 45, 65, 68, 115, 118],
+    // "I beheld my toils / How can I describe this catastrophe / I endeavoured to form?"
+    kept_indices: [9, 10, 14, 15, 98, 99, 100, 101, 105, 106, 119, 121, 122, 123],
   },
   {
     id: "starter-frank-4",
-    slug: "frank-toils-already-beautiful",
+    slug: "frank-rain-against-panes",
     page_id: "frankenstein-1818",
-    title_hint: "Can I Describe Beautiful",
+    title_hint: "Rain Against the Panes",
     ink_style: "gold-leaf",
-    // "my toils / already / out / can I describe / Beautiful!"
-    kept_indices: [14, 15, 51, 69, 99, 100, 101, 137],
+    // "the rain pattered against the panes / I saw my emotions / with watery eyes"
+    kept_indices: [56, 57, 58, 60, 61, 62, 78, 79, 102, 103, 176, 178, 179],
   },
   {
     id: "starter-frank-5",
-    slug: "frank-dreary-spark-selected",
+    slug: "frank-spark-at-my-feet",
     page_id: "frankenstein-1818",
-    title_hint: "I Selected Beautiful",
+    title_hint: "A Spark at My Feet",
     ink_style: "charcoal",
-    // "dreary / spark / against / the / eye / I / selected / beautiful"
-    kept_indices: [4, 37, 60, 72, 83, 130, 132, 136],
+    // "a spark of being / lay at my feet / Beautiful! / Great God!"
+    kept_indices: [36, 37, 38, 39, 45, 46, 47, 48, 137, 138, 139],
   },
   {
     id: "starter-frank-6",
-    slug: "frank-november-agony-limbs",
+    slug: "frank-november-horrid-contrast",
     page_id: "frankenstein-1818",
-    title_hint: "November & the Panes",
+    title_hint: "Lustrous Contrast",
     ink_style: "india-ink",
-    // "November / amounted to agony / the panes / His limbs were / covered"
-    kept_indices: [7, 21, 22, 23, 61, 62, 124, 125, 126, 144],
+    // "It was November / his hair was lustrous black / but only formed a horrid contrast"
+    kept_indices: [0, 1, 7, 152, 153, 154, 157, 158, 167, 170, 171, 172, 174, 175],
   },
 
   // === FOLIO 02: Moby-Dick (1851) — 6 weaving disjoint erasure poems ===
   {
     id: "starter-moby-1",
-    slug: "moby-no-money-in-soul",
+    slug: "moby-take-to-the-ship",
     page_id: "moby-dick-1851",
-    title_hint: "No Money on Shore",
+    title_hint: "Take to the Ship",
     ink_style: "india-ink",
-    // "Call me / no money / on shore / in my soul / ship"
-    kept_indices: [0, 1, 14, 15, 25, 26, 74, 75, 76, 168],
+    // "no money and nothing to interest me / I take to the ship"
+    kept_indices: [14, 15, 19, 20, 22, 23, 24, 163, 165, 166, 167, 168],
   },
   {
     id: "starter-moby-2",
-    slug: "moby-never-mind-sail",
+    slug: "moby-knocking-hats-off",
     page_id: "moby-dick-1851",
-    title_hint: "Drizzly Street",
+    title_hint: "Knocking Hats Off",
     ink_style: "charcoal",
-    // "never mind / I / would sail / damp drizzly / street"
-    kept_indices: [6, 7, 27, 30, 31, 71, 72, 123],
+    // "I find myself grim / it requires a strong principle to prevent / knocking people's hats off"
+    kept_indices: [59, 60, 61, 63, 109, 110, 111, 112, 114, 115, 116, 126, 127, 128, 129],
   },
   {
     id: "starter-moby-3",
-    slug: "moby-world-quietly-take",
+    slug: "moby-november-in-my-soul",
     page_id: "moby-dick-1851",
-    title_hint: "Growing Grim, Quietly Take",
+    title_hint: "November in My Soul",
     ink_style: "india-ink",
-    // "world / It is / growing grim / from / stepping / I quietly take"
-    kept_indices: [42, 43, 44, 62, 63, 118, 120, 163, 164, 165],
+    // "it is November in my soul / I get to sea soon as I can"
+    kept_indices: [68, 69, 73, 74, 75, 76, 131, 137, 138, 139, 141, 142, 143, 144],
   },
   {
     id: "starter-moby-4",
-    slug: "moby-purse-into-sea",
+    slug: "moby-call-me-never-mind",
     page_id: "moby-dick-1851",
-    title_hint: "Into the Sea",
+    title_hint: "Call Me, Never Mind",
     ink_style: "gold-leaf",
-    // "having little / in my purse / I find / into the / sea"
-    kept_indices: [11, 12, 16, 17, 18, 59, 60, 121, 122, 139],
+    // "Call me never mind / I find myself pausing / stepping into the street"
+    kept_indices: [0, 1, 6, 7, 78, 79, 80, 82, 120, 121, 122, 123],
   },
   {
     id: "starter-moby-5",
-    slug: "moby-funeral-is-nothing",
+    slug: "moby-in-my-purse",
     page_id: "moby-dick-1851",
-    title_hint: "This Is Nothing",
+    title_hint: "In My Purse",
     ink_style: "charcoal",
-    // "I / see the / part / funeral I meet / This is / nothing"
-    kept_indices: [29, 36, 37, 39, 93, 94, 95, 145, 146, 171],
+    // "in my purse / I have nothing surprising"
+    kept_indices: [16, 17, 18, 47, 48, 171, 172],
   },
   {
     id: "starter-moby-6",
-    slug: "moby-years-upon-sword",
+    slug: "moby-every-funeral-quietly",
     page_id: "moby-dick-1851",
-    title_hint: "Upon His Sword",
+    title_hint: "Every Funeral Quietly",
     ink_style: "india-ink",
-    // "years ago / myself / pausing / strong moral principle / upon his sword"
-    kept_indices: [4, 5, 61, 82, 112, 113, 114, 160, 161, 162],
+    // "It is a way of driving off / every funeral I meet / quietly"
+    kept_indices: [43, 44, 45, 46, 49, 50, 51, 92, 93, 94, 95, 164],
   },
 
   // === FOLIO 03: Pride and Prejudice (1813) — 6 weaving disjoint erasure poems ===
   {
     id: "starter-pride-1",
-    slug: "pride-truth-no-answer",
+    slug: "pride-made-no-answer",
     page_id: "pride-prejudice-1813",
     title_hint: "Made No Answer",
     ink_style: "india-ink",
-    // "truth / good fortune / feelings / in the minds / made no answer"
-    kept_indices: [3, 14, 15, 27, 48, 49, 50, 119, 120, 121],
+    // "a single man of good fortune / he made no answer"
+    kept_indices: [7, 8, 9, 12, 14, 15, 95, 119, 120, 121],
   },
   {
     id: "starter-pride-2",
-    slug: "pride-single-told-me",
+    slug: "pride-no-objection",
     page_id: "pride-prejudice-1813",
-    title_hint: "Little Known",
+    title_hint: "No Objection",
     ink_style: "charcoal",
-    // "a single man / little known / told me / I have no"
-    kept_indices: [7, 8, 9, 24, 25, 112, 113, 142, 143, 144],
+    // "My dear you / want to tell me / I have no objection"
+    kept_indices: [70, 71, 82, 137, 138, 139, 140, 142, 143, 144, 145],
   },
   {
     id: "starter-pride-3",
-    slug: "pride-rightful-cried-enough",
+    slug: "pride-rightful-property",
     page_id: "pride-prejudice-1813",
-    title_hint: "Enough",
+    title_hint: "Rightful Property",
     ink_style: "gold-leaf",
-    // "must be / wife / rightful property / cried his wife / enough"
-    kept_indices: [16, 17, 22, 60, 61, 132, 133, 134, 152],
+    // "such a man / he is considered rightful property / cried his wife"
+    kept_indices: [31, 32, 33, 56, 57, 58, 60, 61, 132, 133, 134],
   },
   {
     id: "starter-pride-4",
-    slug: "pride-dear-tell-me",
+    slug: "pride-neighbours-must-know",
     page_id: "pride-prejudice-1813",
-    title_hint: "Tell Me",
+    title_hint: "The Neighbours Must Know",
     ink_style: "india-ink",
-    // "My dear / one day / Do you / want / know / tell me"
-    kept_indices: [70, 71, 79, 80, 122, 123, 125, 127, 139, 140],
+    // "on his entering a neighbourhood / the surrounding families / must know"
+    kept_indices: [36, 37, 39, 40, 41, 52, 53, 54, 157, 158],
   },
   {
     id: "starter-pride-5",
-    slug: "pride-neighbourhood-invitation",
+    slug: "pride-invitation-enough",
     page_id: "pride-prejudice-1813",
-    title_hint: "This Was Invitation",
+    title_hint: "Invitation Enough",
     ink_style: "charcoal",
-    // "the / entering a neighbourhood / been here / This was invitation"
-    kept_indices: [26, 39, 40, 41, 108, 109, 149, 150, 151],
+    // "one day / she told me about it / This was invitation enough"
+    kept_indices: [79, 80, 111, 112, 113, 115, 116, 149, 150, 151, 152],
   },
   {
     id: "starter-pride-6",
-    slug: "pride-families-north-england",
+    slug: "pride-young-man-england",
     page_id: "pride-prejudice-1813",
-    title_hint: "Young North",
+    title_hint: "Young Man from England",
     ink_style: "india-ink",
-    // "surrounding families / you heard / But / to hearing / young / north / England"
-    kept_indices: [53, 54, 82, 83, 98, 146, 147, 168, 175, 177],
+    // "the lady is / taken by a young man from England"
+    kept_indices: [59, 76, 87, 130, 166, 167, 168, 169, 173, 177],
   },
 
   // === FOLIO 04: Leaves of Grass (1855) — 6 weaving disjoint erasure poems ===
   {
     id: "starter-whitman-1",
-    slug: "whitman-soul-never-forgotten",
+    slug: "whitman-what-is-grass",
     page_id: "leaves-of-grass-1855",
-    title_hint: "Begin, Never Forgotten",
+    title_hint: "What Is Grass?",
     ink_style: "gold-leaf",
-    // "I celebrate myself / invite my soul / I / begin / never forgotten"
-    kept_indices: [0, 1, 2, 27, 28, 29, 71, 79, 101, 102],
+    // "a child said What is grass? / I do not know"
+    kept_indices: [38, 123, 124, 125, 126, 128, 142, 143, 144, 145],
   },
   {
     id: "starter-whitman-2",
-    slug: "whitman-atom-soil-woven",
+    slug: "whitman-every-atom-belongs",
     page_id: "leaves-of-grass-1855",
-    title_hint: "Hopeful Green Woven",
+    title_hint: "Every Atom Belongs to You",
     ink_style: "india-ink",
-    // "atom belonging / to you / formed / this soil / hopeful green / woven"
-    kept_indices: [15, 16, 22, 23, 50, 52, 53, 165, 166, 168],
+    // "every atom belongs to you / formed from this soil / out of hopeful green woven"
+    kept_indices: [14, 15, 21, 22, 23, 50, 51, 52, 53, 163, 164, 165, 166, 168],
   },
   {
     id: "starter-whitman-3",
-    slug: "whitman-sing-death-energy",
+    slug: "whitman-now-begin",
     page_id: "leaves-of-grass-1855",
-    title_hint: "Permit to Speak",
+    title_hint: "Begin Again",
     ink_style: "charcoal",
-    // "sing myself / summer grass / death / permit to speak / original energy"
-    kept_indices: [4, 5, 41, 42, 85, 110, 111, 112, 120, 121],
+    // "I celebrate myself / I now begin / retiring back a while / but never forgotten"
+    kept_indices: [0, 1, 2, 71, 72, 79, 91, 92, 93, 94, 100, 101, 102],
   },
   {
     id: "starter-whitman-4",
-    slug: "whitman-tongue-do-not-know",
+    slug: "whitman-summer-disposition",
     page_id: "leaves-of-grass-1855",
-    title_hint: "Do Not Know",
+    title_hint: "My Disposition",
     ink_style: "india-ink",
-    // "My tongue / blood / this air / Nature without check / do not know"
-    kept_indices: [43, 44, 49, 54, 55, 116, 117, 118, 143, 144, 145],
+    // "I lean at ease observing summer grass / it is my disposition"
+    kept_indices: [30, 31, 34, 36, 37, 41, 42, 147, 148, 161, 162],
   },
   {
     id: "starter-whitman-5",
-    slug: "whitman-lean-flag-disposition",
+    slug: "whitman-speak-without-check",
     page_id: "leaves-of-grass-1855",
-    title_hint: "Hoping to Cease",
+    title_hint: "Speak Without Check",
     ink_style: "gold-leaf",
-    // "I / I lean / spear / hoping to cease / the flag / disposition"
-    kept_indices: [24, 30, 31, 39, 80, 81, 82, 158, 159, 162],
+    // "I assume you shall / speak at every hazard / without check"
+    kept_indices: [8, 9, 10, 11, 112, 113, 114, 115, 117, 118],
   },
   {
     id: "starter-whitman-6",
-    slug: "whitman-child-full-hands",
+    slug: "whitman-with-full-hands",
     page_id: "leaves-of-grass-1855",
-    title_hint: "Full Hands",
+    title_hint: "With Full Hands",
     ink_style: "charcoal",
-    // "born here / perfect health / A child said / full hands / guess"
-    kept_indices: [56, 57, 77, 78, 122, 123, 124, 134, 135, 154],
+    // "born here of parents / the same / I harbor good / with full hands"
+    kept_indices: [56, 57, 58, 59, 64, 65, 103, 104, 106, 133, 134, 135],
   },
 
   // === FOLIO 05: Songs of Experience (1794) — 6 weaving disjoint erasure poems ===
   {
     id: "starter-blake-1",
-    slug: "blake-fire-dark-secret-love",
+    slug: "blake-did-he-smile",
     page_id: "songs-of-experience-1794",
-    title_hint: "Dark Secret Love",
+    title_hint: "Did He Smile?",
     ink_style: "india-ink",
-    // "Tyger / burning bright / fire / eyes / heart began / dark secret love"
-    kept_indices: [0, 2, 3, 28, 31, 61, 62, 150, 151, 152],
+    // "burning bright / in the night / did he smile to see?"
+    kept_indices: [2, 3, 4, 8, 9, 108, 109, 110, 113, 114],
   },
   {
     id: "starter-blake-2",
-    slug: "blake-forests-stars-tears",
+    slug: "blake-seize-the-fire",
     page_id: "songs-of-experience-1794",
-    title_hint: "Stars Threw Tears",
+    title_hint: "Seize the Fire",
     ink_style: "gold-leaf",
-    // "forests / the night / distant / skies / stars threw / heaven / tears"
-    kept_indices: [6, 8, 9, 22, 25, 97, 98, 104, 107],
+    // "dare he seize the fire? / the stars threw down / their tears"
+    kept_indices: [35, 36, 42, 43, 44, 96, 97, 98, 99, 106, 107],
   },
   {
     id: "starter-blake-3",
-    slug: "blake-wings-storm-destroy",
+    slug: "blake-heart-in-the-storm",
     page_id: "songs-of-experience-1794",
-    title_hint: "Howling Storm",
+    title_hint: "In the Howling Storm",
     ink_style: "charcoal",
-    // "immortal hand / wings / aspire / to beat / howling storm / life destroy"
-    kept_indices: [11, 12, 34, 37, 63, 64, 138, 139, 155, 156],
+    // "the heart began to beat / in the howling storm"
+    kept_indices: [53, 61, 62, 63, 64, 136, 137, 138, 139],
   },
   {
     id: "starter-blake-4",
-    slug: "blake-symmetry-invisible-worm",
+    slug: "blake-flies-in-the-night",
     page_id: "songs-of-experience-1794",
-    title_hint: "Hammer & Worm",
+    title_hint: "Flies in the Night",
     ink_style: "india-ink",
-    // "fearful symmetry / dare seize / hammer / furnace / brain / The invisible worm"
-    kept_indices: [18, 19, 41, 42, 74, 80, 83, 128, 129, 130],
+    // "In distant skies / burnt the fire / The invisible worm / flies in the night"
+    kept_indices: [20, 22, 25, 26, 27, 28, 128, 129, 130, 132, 133, 134, 135],
   },
   {
     id: "starter-blake-5",
-    slug: "blake-burnt-crimson-joy",
+    slug: "blake-crimson-joy",
     page_id: "songs-of-experience-1794",
     title_hint: "Crimson Joy",
     ink_style: "gold-leaf",
-    // "burnt the / fire / twist / sinews / deadly terrors clasp / bed / crimson joy"
-    kept_indices: [26, 27, 44, 52, 54, 92, 93, 94, 144, 146, 147],
+    // "the immortal hand / has found crimson joy"
+    kept_indices: [5, 11, 12, 140, 141, 146, 147],
   },
   {
     id: "starter-blake-6",
-    slug: "blake-spears-smile-sick",
+    slug: "blake-dark-secret-love",
     page_id: "songs-of-experience-1794",
-    title_hint: "Thou Art Sick",
+    title_hint: "Dark Secret Love",
     ink_style: "charcoal",
-    // "when thy / spears / watered / smile / made the Lamb / thou art sick"
-    kept_indices: [59, 60, 101, 103, 110, 118, 119, 120, 125, 126, 127],
+    // "what could frame fearful symmetry? / dark secret love"
+    kept_indices: [10, 15, 16, 18, 19, 150, 151, 152],
   },
 ];
 
