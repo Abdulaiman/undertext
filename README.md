@@ -4,6 +4,7 @@
 
 > **AWS "Amplify Your Ideas" Competition Submission** • Category: `#personal-expression`  
 > **Live App:** https://undertext.amplify.app  
+> **Demo Video:** https://youtu.be/ZO9bRkUj80I  
 > **GitHub Repository:** https://github.com/Abdulaiman/undertext  
 > **Zero Login Wall • Zero Generative AI • Zero S3 Storage • Runs on the Amplify Basic Plan (`$0/mo`)**  
 > **Agentic Build Proof:** Built with the official [AWS Agent Toolkit `aws-amplify` skill (v3)](docs/agent-toolkit-proof.md)
