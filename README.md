@@ -3,7 +3,7 @@
 **Negative-Space Blackout Poetry & Blind-Duet Erasure Studio — Powered by AWS Amplify Gen 3 & PostgreSQL 17**
 
 > **AWS "Amplify Your Ideas" Competition Submission** • Category: `#personal-expression`  
-> **Live Preview:** https://preview-45kd--undertext.amplify.app  
+> **Live App:** https://undertext.amplify.app  
 > **GitHub Repository:** https://github.com/Abdulaiman/undertext  
 > **Zero Login Wall • Zero Generative AI • Zero S3 Storage • Runs on the Amplify Basic Plan (`$0/mo`)**  
 > **Agentic Build Proof:** Built with the official [AWS Agent Toolkit `aws-amplify` skill (v3)](docs/agent-toolkit-proof.md)
