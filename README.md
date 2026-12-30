@@ -4,6 +4,7 @@
 
 > **AWS "Amplify Your Ideas" Competition Submission** • Category: `#personal-expression`  
 > **Live Preview:** https://preview-45kd--undertext.amplify.app  
+> **GitHub Repository:** https://github.com/Abdulaiman/undertext  
 > **Zero Login Wall • Zero Generative AI • Zero S3 Storage • Runs on the Amplify Basic Plan (`$0/mo`)**  
 > **Agentic Build Proof:** Built with the official [AWS Agent Toolkit `aws-amplify` skill (v3)](docs/agent-toolkit-proof.md)
 
@@ -22,9 +23,9 @@
 
 | Pillar | What You Do | Load-Bearing AWS Amplify Gen 3 / PG17 Mechanic |
 |---|---|---|
-| **`01 Carve`** | Tap or drag legible drafting washes (India Ink, Charcoal, or Gold-Leaf) across 5 public-domain folios; toggle **Preview Ink** to see the finished blackout page, export word-wrapped PNG cards, or copy `?poem=<slug>` share links. | Compact `int4multirange` spans (under `150 bytes` of range data, zero S3) + server-derived `poem_text` + `BEFORE INSERT` bounds & disjoint-reply trigger (`SQLSTATE 23514`). |
-| **`02 Negative-Space Twin`** | Watch the ~2.5s Dual-Ink X-Ray Interlock bloom, switch `[Poem A / X-Ray / Twin B]`, inspect gold hinge words on Closest Counterparts, or click **Carve Its Negative Space**. | Composite `btree_gist` index `(page_id, spans)` accelerating positive containment `p.spans <@ (page_universe - target.spans)` + 6 honestly-badged, full-page-weaving `Starter Anthology` erasure poems per page (`<= 3` consecutive words). |
-| **`03 Blind Duet`** | Create a real shareable `?duet=<slug>` invite via atomic `rpc_create_blind_duet()`, launch an isolated **Fresh Sealed Room** (Poet A sealed, Poet B open), or click **View Revealed Example**. | Column-hardened **Row-Level Security** (`0 rows` until revealed; secret tokens never exposed via PostgREST) + `rpc_start_judge_demo_duet()` (auto-pruned after 12h) + atomic **PG17 `MERGE ... RETURNING merge_action()`** reveal RPC (`rpc_commit_blind_duet`). |
+| **`01 Carve`** | Tap or drag legible drafting washes (India Ink, Charcoal, or Gold-Leaf) across 5 public-domain folios; toggle **Preview Ink** to see the finished blackout page, export word-wrapped PNG cards, or copy `?poem=<slug>` share links. | Compact `int4multirange` spans (under `150 bytes` of range data, zero S3) + server-derived `poem_text` + `BEFORE INSERT` bounds, **minimum 3-word rule**, and disjoint-reply trigger (`SQLSTATE 23514`). |
+| **`02 Negative-Space Twin`** | Watch the ~2.5s Dual-Ink X-Ray Interlock bloom, switch `[Poem A / X-Ray / Twin B]`, inspect gold hinge words on Closest Counterparts, or click **Carve Its Negative Space**. | Composite `btree_gist` index `(page_id, spans)` accelerating positive containment `p.spans <@ (page_universe - target.spans)` + 6 honestly-badged, complete, weaving `Starter Anthology` erasure poems per page (`>= 7` words, `<= 4` consecutive words). |
+| **`03 Blind Duet`** | Create a real shareable `?duet=<slug>` invite via atomic `rpc_create_blind_duet()` (auto-reveals within ~5s in Poet A's **Live Waiting Room** with no second link needed, tracked in **"Your Duets"** with tab `Ready` alerts), launch an isolated **Fresh Sealed Room**, or click **View Revealed Example**. | Column-hardened **Row-Level Security** (`0 rows` until revealed; secret tokens never exposed via PostgREST) + `rpc_start_judge_demo_duet()` (auto-pruned after 12h) + atomic **PG17 `MERGE ... RETURNING merge_action()`** reveal RPC (`rpc_commit_blind_duet`). |
 
 Open **`>_ Engine Proof`** in the bottom-right corner at any time to inspect live `/rest` packets, fire a real 1-word collision (`SQLSTATE 23514`), or re-query a sealed Blind Duet (`0 rows`).
 
